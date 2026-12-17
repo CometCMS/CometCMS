@@ -175,12 +175,17 @@
                   class="nav-link"
                   :class="{ 'is-active': isActive(item, route.path) }"
                   :aria-current="isActive(item, route.path) ? 'page' : undefined"
-                  :aria-label="item.label"
-                  v-tooltip="navigationCollapsed && { title: item.label, placement: 'right' }"
+                  :aria-label="item.accessibleLabel"
+                  v-tooltip="navigationCollapsed && { title: item.accessibleLabel, placement: 'right' }"
                   @click="sidebarOpen = false"
                 >
                   <Icon :icon="item.icon" class="nav-icon" />
                   <span class="sidebar-text truncate">{{ item.label }}</span>
+                  <span v-if="item.count && !navigationCollapsed" aria-hidden="true"
+                    class="ml-auto rounded-full bg-theme-600 px-2 text-xs font-semibold leading-5 text-white">{{ item.count }}</span>
+                  <span v-else-if="item.update || item.count" aria-hidden="true"
+                    class="h-2 w-2 shrink-0 rounded-full bg-theme-400"
+                    :class="navigationCollapsed ? 'absolute right-1 top-1' : 'ml-auto'" />
                 </router-link>
                 <div v-else>
                   <button
@@ -394,6 +399,7 @@ import { useI18n } from "../i18n/index.js";
 import ApiEndpointFooter from "./ApiEndpointFooter.vue";
 import ToastStack from "./ToastStack.vue";
 import CommandPalette from "./CommandPalette.vue";
+import { updateAvailable, useUnreadSubmissions } from "../composables/navigationBadges.js";
 import { useNavigation } from "../composables/useNavigation.js";
 import { useNavigationSections } from "../composables/useNavigationSections.js";
 import { vTooltip } from "../directives/tooltip.js";
@@ -401,7 +407,7 @@ import { vTooltip } from "../directives/tooltip.js";
 const auth = useAuthStore();
 const router = useRouter();
 const route = useRoute();
-const { groups: navGroups, allTypes, isActive } = useNavigation();
+const { groups, contentTypes, allTypes, isActive } = useNavigation();
 const paletteOpen = ref(false);
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const shortcutLabel = isMac ? "⌘K" : "Ctrl K";
@@ -420,9 +426,7 @@ const sidebarStorageKey = "cometcms-admin-sidebar-collapsed";
 const sidebarCollapsed = ref(readSidebarCollapsed());
 const desktopViewport = ref(false);
 const navigationCollapsed = computed(() => sidebarCollapsed.value && desktopViewport.value);
-const { isExpanded: isSectionExpanded, toggle: toggleSection, reveal: revealSection } = useNavigationSections(
-  navGroups, computed(() => route.path), isActive,
-);
+
 let desktopQuery;
 function syncDesktopViewport() {
   desktopViewport.value = desktopQuery.matches;
@@ -456,8 +460,25 @@ watch(sidebarCollapsed, (collapsed) => {
 });
 
 const workspaces = ref([]);
-const canSwitchWorkspaces = computed(() => workspaces.value.length > 1);
+const canSwitchWorkspaces = computed(() => workspaces.value.length > 1 || auth.can("workspaces.manage"));
 const selectedWorkspace = ref(getActiveWorkspace());
+const unread = useUnreadSubmissions(auth, selectedWorkspace, contentTypes);
+// Keep management searchable and reachable if the switcher failed to load.
+const navGroups = computed(() => {
+  const hasSwitcher = workspaces.value.length > 0 && auth.can("workspaces.read");
+  return groups.value.map(group => ({
+    ...group,
+    items: group.items.filter(item => !hasSwitcher || item.key !== "workspaces").map(item => {
+      const count = unread.value[item.type?.name];
+      const update = item.key === "updates" && updateAvailable.value;
+      const hint = count ? t("app.nav.unread", { count }) : update ? t("updates.newAvailable") : "";
+      return { ...item, count, update, accessibleLabel: hint ? [item.label, hint].join(", ") : item.label };
+    }),
+  })).filter(group => group.items.length);
+});
+const { isExpanded: isSectionExpanded, toggle: toggleSection, reveal: revealSection } = useNavigationSections(
+  navGroups, computed(() => route.path), isActive,
+);
 const workspaceSwitcherOpen = ref(false);
 watch(canSwitchWorkspaces, () => { workspaceSwitcherOpen.value = false; });
 const switcherRef = ref(null);
@@ -536,6 +557,11 @@ onMounted(() => {
   }
   typesStore.fetch();
   fetchAppInfo();
+  if (auth.can("updates.check")) {
+    api.update.status().then(({ data }) => {
+      if (data.staged_update || data.update_available) updateAvailable.value = true;
+    }).catch(() => {});
+  }
   document.addEventListener("click", handleSwitcherOutsideClick);
   document.addEventListener("keydown", handleGlobalShortcut);
   window.addEventListener(workspaceSyncEvent, handleWorkspaceSync);

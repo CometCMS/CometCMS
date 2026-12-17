@@ -50,6 +50,40 @@
           <span>{{ t("site.forms.rateLimit") }}</span>
         </li>
       </ul>
+      <label class="block max-w-sm">
+        <span class="form-label">{{ t("spam.level") }}</span>
+        <select class="form-select w-full rounded-lg border-slate-300 text-sm" :value="spam.level" @change="setSpam('level', $event.target.value)">
+          <option v-for="level in ['basic','balanced','strict','custom']" :key="level" :value="level">{{ t('spam.' + level) }}</option>
+        </select>
+      </label>
+      <p class="text-sm text-slate-600">{{ t('spam.' + spam.level + 'Hint') }}</p>
+      <div v-if="spam.level === 'custom'" class="grid gap-3 md:grid-cols-2">
+        <label v-for="key in ['tokens','timing','duplicates','analysis']" :key="key" class="flex items-center gap-2 text-sm">
+          <input type="checkbox" :checked="spam[key]" :disabled="key === 'timing' && !spam.tokens" @change="setSpam(key, $event.target.checked)" />
+          {{ t('spam.' + key) }}
+        </label>
+        <label v-for="key in ['attempts','links','threshold']" :key="key">
+          <span class="form-label">{{ t('spam.' + key) }}</span>
+          <input type="number" min="1" :max="{attempts:1000,links:100,threshold:90}[key]" :value="spam[key]" class="form-input w-full rounded-lg border-slate-300 text-sm" @input="setSpam(key, $event.target.valueAsNumber)" />
+        </label>
+      </div>
+      <details class="space-y-3">
+        <summary class="cursor-pointer text-sm font-medium">{{ t('spam.rules') }}</summary>
+        <div class="grid gap-3 md:grid-cols-2">
+          <label v-for="key in ['domains','keywords']" :key="key">
+            <span class="form-label">{{ t('spam.' + key) }}</span>
+            <textarea rows="3" maxlength="2048" :value="spam[key]" class="form-textarea w-full rounded-lg border-slate-300 text-sm" @input="setSpam(key, $event.target.value)" />
+          </label>
+        </div>
+        <label class="block max-w-sm">
+          <span class="form-label">{{ t('spam.days') }}</span>
+          <input type="number" min="1" max="365" :value="spam.days" class="form-input w-full rounded-lg border-slate-300 text-sm" @input="setSpam('days', $event.target.valueAsNumber)" />
+        </label>
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" :checked="spam.discard" @change="setSpam('discard', $event.target.checked)" />
+          {{ t('spam.discard') }}
+        </label>
+      </details>
       <div class="max-w-sm">
         <label class="form-label" for="form-captcha">{{ t("site.forms.captcha") }}</label>
         <select id="form-captcha" :value="settings.captcha" @change="update({ captcha: $event.target.value })" class="form-select w-full rounded-lg border-slate-300 text-sm">
@@ -59,6 +93,10 @@
           <option value="recaptcha_v3">Google reCAPTCHA v3</option>
         </select>
       </div>
+      <label v-if="settings.captcha !== 'none'" class="flex items-center gap-2 text-sm">
+        <input type="checkbox" :checked="spam.adaptive" @change="setSpam('adaptive', $event.target.checked)" />
+        {{ t('spam.adaptive') }}
+      </label>
       <p v-if="settings.captcha !== 'none'" class="text-xs text-slate-500">{{ t("site.forms.captchaSetup") }}</p>
       <p v-if="settings.captcha === 'recaptcha_v3'" class="text-xs text-slate-500">{{ t("site.forms.captchaV3Hint") }}</p>
       <router-link v-if="auth.can('site.manage')" to="/website/forms" class="inline-block text-sm text-theme-600 hover:underline">{{ t('site.forms.openSetup') }}</router-link>
@@ -83,6 +121,15 @@ const emit = defineEmits(["update:modelValue"]);
 const { t } = useI18n();
 const auth = useAuthStore();
 const settings = computed(() => ({ status: "draft", captcha: "none", ...props.modelValue }));
+const spam = computed(() => ({
+  level: 'balanced', tokens: true, timing: true, duplicates: true, analysis: true,
+  days: 30, links: 3, threshold: 30, ...settings.value.spam, attempts: settings.value.spam?.attempts ?? 5,
+}));
+function setSpam(key, value) {
+  const next = { ...spam.value, [key]: value };
+  if (key === 'tokens' && !value) next.timing = false;
+  update({ spam: next });
+}
 const supported = new Set(["text", "textarea", "markdown", "number", "range", "boolean", "select", "date", "datetime", "color", "media"]);
 const fillable = computed(() => props.fields.filter((field) => supported.has(field.type ?? "text")));
 const unsupported = computed(() => props.fields.filter((field) => !supported.has(field.type ?? "text")).map((field) => field.label || field.key));

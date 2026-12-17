@@ -11,14 +11,14 @@ import { chromium } from 'playwright';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const entry = `
-import { createApp, h } from 'vue';
+import { createApp, h, ref } from 'vue';
 import { createPinia } from 'pinia';
 import { createRouter, createMemoryHistory, useRoute } from 'vue-router';
 import Switcher from '${root}web/src/components/site/builder/BuilderPageSwitcher.vue';
 import { createSiteBuilder } from '${root}web/src/composables/useSiteBuilder.js';
 import { useSiteStore } from '${root}web/src/stores/site.js';
+import { useAuthStore } from '${root}web/src/stores/auth.js';
 import { api } from '${root}web/src/api/index.js';
-import { defaultTemplate } from '${root}web/src/composables/templates.js';
 import { setLocale } from '${root}web/src/i18n/index.js';
 import '${root}web/src/style.css';
 window.setLocale = setLocale;
@@ -27,16 +27,19 @@ window.failEntries = false;
 api.content.list = async (type, params) => {
   window.entryReads.push({ type, ...params });
   if (window.failEntries) throw new Error('Failed');
-  const all = Array.from({ length: type === 'pages' ? 102 : 0 }, (_, i) => ({ id: 'entry-' + i, title: 'Entry ' + i }));
+  const all = Array.from({ length: type === 'pages' ? 102 : 0 }, (_, i) => ({ id: 'slug-' + i, uid: 'entry-' + i, title: 'Entry ' + i }));
   const matching = params.q ? all.filter(entry => entry.title.toLowerCase().includes(params.q.toLowerCase())) : all;
   return { data: matching.slice(params.offset, params.offset + params.limit), meta: { total: matching.length } };
 };
-api.site.areas = async (type) => ({ data: [{ key: 'design', templates: type === 'unused' ? [] : ['default'] }] });
-const types = ['pages', 'empty', 'unused', 'plain'].map(name => ({ name, label: name, fields: name === 'plain' ? {} : { design: { type: 'page' } } }));
+const types = ['pages', 'empty', 'plain'].map(name => ({ name, label: name, fields: name === 'plain' ? {} : { design: { type: 'page' } } }));
 const pinia = createPinia();
 const site = useSiteStore(pinia);
 site.data = { regions: { header: true }, special_pages: {} };
-site.draft = { templates: { pages: { detail: [{ ...defaultTemplate(), id: 'highlights', name: 'Highlights' }, defaultTemplate()] } } };
+const entry = ref('entry-3');
+const layouts = ref(true);
+useAuthStore(pinia).can = action => action !== 'site.layouts' || layouts.value;
+window.picked = [];
+window.setLayouts = value => { layouts.value = value; };
 const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/page-builder/builder/:target/:name/:variant?', component: { render: () => null } }] });
 await router.push('/page-builder/builder/layout/pages/detail?back=/content/pages');
 window.router = router;
@@ -46,7 +49,7 @@ createApp({ setup() {
   builder.types.value = types;
   builder.settings.value = { routes: Object.fromEntries(types.map(type => [type.name, { enabled: true, index_enabled: true }])) };
   window.builder = builder;
-  return () => h('main', { class: 'p-4' }, [h(Switcher, { heading: 'Pages', target: route.params.target, name: route.params.name })]);
+  return () => h('main', { class: 'p-4' }, [h(Switcher, { heading: 'Pages', target: route.params.target, name: route.params.name, entry: entry.value, onSelectEntry: picked => { window.picked.push(picked.id); entry.value = picked.id; } })]);
 } }).use(pinia).use(router).mount('#app');
 `;
 
@@ -78,27 +81,23 @@ try {
   const trigger = page.getByRole('button', { name: 'Pages', exact: true });
   const toggle = page.getByRole('menuitem', { name: 'Entries in pages', exact: true });
   await trigger.click();
-  await toggle.waitFor();
-  assert.equal(await page.getByRole('menuitem', { name: 'Entries in unused', exact: true }).count(), 0);
-  assert.equal(await page.getByRole('menuitem', { name: 'Entries in plain', exact: true }).count(), 0);
-  assert.deepEqual(await page.evaluate(() => window.entryReads), []);
 
-  // Load on expansion, paginate past the first hundred, and navigate directly.
-  await toggle.click();
+  // The entries next to the one on the canvas are listed right away, with that one marked.
   await page.getByRole('menuitem', { name: 'Entry 49', exact: true }).waitFor();
+  assert.equal(await page.getByRole('menuitem', { name: 'Entry 3', exact: true }).getAttribute('aria-current'), 'page');
+  assert.equal(await page.locator('[aria-current="page"]').count(), 1);
+  assert.equal(await page.getByRole('menuitem', { name: 'Entries in plain', exact: true }).count(), 1);
+
+  // Picking another one keeps what is being edited: the canvas decides what to do with it.
   await page.getByRole('menuitem', { name: 'Load more (50 of 102)', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Entry 99', exact: true }).waitFor();
   await page.getByRole('menuitem', { name: 'Load more (100 of 102)', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Entry 101', exact: true }).click();
-  await page.waitForFunction(() => window.router.currentRoute.value.path.endsWith('/page/pages/entry-101'));
-  assert.equal(await page.evaluate(() => window.router.currentRoute.value.query.back), '/content/pages');
+  assert.deepEqual(await page.evaluate(() => window.picked), ['entry-101']);
+  assert.equal(await page.evaluate(() => window.router.currentRoute.value.path), '/page-builder/builder/layout/pages/detail');
   assert.deepEqual(await page.evaluate(() => window.entryReads.map(read => read.offset)), [0, 50, 100]);
-
-  // Active entries are marked instead of marking the shared template.
   await trigger.click();
-  await toggle.click();
   assert.equal(await page.getByRole('menuitem', { name: 'Entry 101', exact: true }).getAttribute('aria-current'), 'page');
-  assert.equal(await page.locator('[aria-current="page"]').count(), 1);
 
   // Keyboard expansion, focus restoration, and Escape operate within the menu.
   await toggle.focus();
@@ -112,10 +111,10 @@ try {
   assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
   assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
 
-  // Existing template navigation remains available and preserves the return path.
-  await page.getByRole('menuitem', { name: 'Highlights', exact: true }).click();
-  await page.waitForFunction(() => window.router.currentRoute.value.query.template === 'highlights');
-  assert.equal(await page.evaluate(() => window.router.currentRoute.value.path), '/page-builder/builder/layout/pages/detail');
+  // Another page opens with the return path.
+  await page.getByRole('menuitem', { name: 'List page', exact: true }).first().click();
+  await page.waitForFunction(() => window.router.currentRoute.value.path.endsWith('/layout/pages/index'));
+  assert.equal(await page.evaluate(() => window.router.currentRoute.value.query.back), '/content/pages');
 
   // A failed lazy load can be retried; empty content types have a clear state.
   await trigger.click();
@@ -138,7 +137,7 @@ try {
   await page.mouse.click(350, 780);
   assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
   assert.deepEqual(errors, []);
-  console.log('Page switcher passed: content-area gating, lazy entry submenu, pagination, edit links, current entry, keyboard, templates, retry, empty state, search, localization, and mobile layout.');
+  console.log('Page switcher passed: entries of the current type, pagination, picking in place, return path, current entry, keyboard, retry, empty state, search, localization, and mobile layout.');
 } finally {
   await browser?.close();
   await server?.close();

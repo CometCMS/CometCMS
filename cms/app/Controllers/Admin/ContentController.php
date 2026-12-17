@@ -8,6 +8,7 @@ use CometCMS\Content\ContentRepository;
 use CometCMS\Content\ContentTypeRepository;
 use CometCMS\Core\Http;
 use CometCMS\Core\ValidationException;
+use CometCMS\Site\SiteRepository;
 
 final class ContentController extends BaseController
 {
@@ -24,9 +25,45 @@ final class ContentController extends BaseController
     public function index(string $collection): never
     {
         $this->requireCollection($collection);
-        $this->requirePermission('content.read', ['type' => 'content', 'collection' => $collection]);
-        $result = $this->content->query($collection, $_GET, true);
-        $this->json(['data' => array_values($result['data']), 'meta' => $result['meta']]);
+        $user = $this->requirePermission('content.read', ['type' => 'content', 'collection' => $collection]);
+        if (($_GET['submission_ids'] ?? '') === '1') {
+            // Website forms save anonymous entries. Never send message bodies to the sidebar.
+            $ids = [];
+            if (!empty($this->types->find($collection)['allow_submissions'])) {
+                foreach ($this->content->all($collection) as $entry) {
+                    if (isset($entry['author_id']) || empty($entry['uid'])) continue;
+                    if ($this->can($user, 'content.read', ['type' => 'content', 'collection' => $collection, 'entry' => $entry])) {
+                        $ids[] = $entry['uid'];
+                    }
+                }
+            }
+            $this->json(['data' => $ids]);
+        }
+        $visible = $this->itemFilter($user, 'content.read', ['type' => 'content', 'collection' => $collection]);
+        $result = $this->content->query($collection, $_GET, true, visible: $visible === null
+            ? null : static fn(array $entry): bool => $visible(['entry' => $entry]));
+        $meta = $result['meta'];
+        // The layout column of the content list: which one each listed entry uses, by uid.
+        if (($_GET['layouts'] ?? '') === '1') $meta['layouts'] = $this->entryLayouts($collection, $result['data']) ?: new \stdClass();
+        $this->json(['data' => array_values($result['data']), 'meta' => $meta]);
+    }
+
+    /** @return array<string, array> template and reason per entry uid; empty for types without website pages */
+    private function entryLayouts(string $collection, array $entries): array
+    {
+        $site = new SiteRepository();
+        $settings = $site->settings();
+        $routed = !empty($settings['routes'][$collection]['enabled']) || ($settings['homepage']['type'] ?? '') === $collection;
+        if (!$routed || ($site->types()[$collection]['visibility'] ?? 'public') === 'private') return [];
+
+        $templates = $site->templates($collection, 'detail');
+        $layouts = [];
+        foreach ($entries as $entry) {
+            $resolved = SiteRepository::resolveTemplate($templates, $entry, (string) ($entry['page_template'] ?? ''));
+            $layouts[$entry['uid']] = array_intersect_key($resolved['template'], array_flip(['id', 'name', 'conditions', 'manual'])) + ['reason' => $resolved['reason']];
+        }
+
+        return $layouts;
     }
 
     public function show(string $collection, string $id): never
@@ -123,8 +160,8 @@ final class ContentController extends BaseController
             // (denies, ownership) or the separate publish permission.
             $context = ['type' => 'content', 'collection' => $collection, 'entry' => $existing, 'fields' => $this->payloadFields($data), 'locale' => $data['locale'], 'principal' => $user];
             $publishing = ($data['status'] ?? null) === 'published' && ($existing['status'] ?? null) !== 'published';
-            if (!$this->permissions->allows($user, 'content.update', $context)
-                || ($publishing && !$this->permissions->allows($user, 'content.publish', $context))) {
+            if (!$this->can($user, 'content.update', $context)
+                || ($publishing && !$this->can($user, 'content.publish', $context))) {
                 $failed++;
                 $errors[$id] = ['_entry' => ['You do not have permission to change this entry.']];
                 continue;
@@ -238,7 +275,7 @@ final class ContentController extends BaseController
                 continue;
             }
 
-            if (!$this->permissions->allows($user, 'content.delete', ['type' => 'content', 'collection' => $collection, 'entry' => $entry, 'principal' => $user])) {
+            if (!$this->can($user, 'content.delete', ['type' => 'content', 'collection' => $collection, 'entry' => $entry, 'principal' => $user])) {
                 $failed++;
                 $errors[$id] = 'You do not have permission to delete this entry.';
                 continue;

@@ -1,4 +1,4 @@
-import { withOverrides } from './layoutTree.js'
+import { detachedCopy, effectiveSpan } from './layoutTree.js'
 
 const CONTAINERS = new Set(['section', 'row', 'column', 'page_content', 'tabs', 'tab'])
 const LEAVES = new Set(['heading', 'text', 'html', 'image', 'video', 'gallery', 'button', 'accordion', 'table', 'icon', 'spacer', 'divider', 'form', 'menu', 'search', 'site_title', 'language_switcher', 'theme_toggle'])
@@ -19,8 +19,7 @@ export async function templatePreview(nodes, { loadComponent, types = [], type =
         const component = await loadComponent(id)
         const root = component?.nodes?.[0]
         if (!root) continue
-        const copy = withOverrides(root, node.overrides)
-        if (copy.kind === 'column') copy.props = { ...copy.props, span: props.span }
+        const copy = detachedCopy(node, root)
         result.push(...await visit([copy], component.type || context, [...stack, id], depth + 1))
         continue
       }
@@ -42,8 +41,8 @@ export async function templatePreview(nodes, { loadComponent, types = [], type =
       const children = await visit(node.children, context, stack, depth + 1)
       result.push({
         kind, children,
-        span: Number(props.span?.desktop) || 0,
-        horizontal: kind === 'row' || (kind === 'column' && props.direction === 'row'),
+        span: kind === 'column' ? effectiveSpan(props.span, 'desktop') : 0,
+        horizontal: kind === 'column' && props.direction === 'row',
         vertical: kind === 'menu' && props.orientation === 'vertical',
         logo: kind === 'site_title' && props.show_logo !== false && !!settings.logo,
         name: props.show_name !== false,

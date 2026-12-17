@@ -13,6 +13,8 @@ use CometCMS\Core\ValidationException;
 use CometCMS\Fields\FieldRegistry;
 use CometCMS\Logging\Logger;
 use CometCMS\Site\LayoutSchema;
+use CometCMS\Site\PageEditing;
+use CometCMS\Site\SiteRepository;
 use CometCMS\Storage\JsonStore;
 use CometCMS\Trash\TrashStore;
 use CometCMS\Webhooks\WebhookDispatcher;
@@ -159,6 +161,43 @@ final class ContentRepository
         return (new JsonStore($this->workspace->root()))->synchronized(fn(): array => $this->saveUnlocked($collection, $payload, $user, $existingId, $autoResolveSlugConflicts, $validateOnlyFields), 'routing');
     }
 
+    /** Run the same schema checks without creating an entry or dispatching webhooks. */
+    public function validateSubmission(string $collection, array $payload): void
+    {
+        $this->normalizeAndValidate($collection, $payload, [], null, true);
+    }
+
+    /** Move a saved submission without flattening translations or changing its identity. */
+    public function quarantineEntry(string $collection, string $identifier, callable $keep): void
+    {
+        (new JsonStore($this->workspace->root()))->synchronized(function () use ($collection, $identifier, $keep) {
+            $entry = $this->findByIdentifier($collection, $identifier);
+            if (!$entry || $this->children($collection, $entry['uid']) !== []) {
+                throw new ValidationException(['entry' => 'Choose an existing entry without children.']);
+            }
+            $keep($this->stored($entry));
+            $this->store->delete($collection, $entry['id']);
+            $this->invalidateReads();
+            $this->cache->clear();
+        }, 'routing');
+    }
+
+    public function recoverSubmission(array $entry): void
+    {
+        (new JsonStore($this->workspace->root()))->synchronized(function () use ($entry) {
+            $collection = $entry['collection'];
+            if ($this->find($collection, $entry['id'], true)) throw new ConflictException();
+            foreach ($entry['publication'] as $locale => $_) {
+                $entry['publication'][$locale] = ['status' => 'draft', 'published_at' => null];
+            }
+            $entry['revision'] = bin2hex(random_bytes(12));
+            $entry['updated_at'] = Security::now();
+            $this->store->write($entry, $collection, $entry['id']);
+            $this->invalidateReads();
+            $this->cache->clear();
+        }, 'routing');
+    }
+
     private function saveUnlocked(string $collection, array $payload, array $user, ?string $existingId, bool $autoResolveSlugConflicts, ?array $validateOnlyFields): array
     {
         // A writer may have changed storage while we waited for the routing lock.
@@ -167,8 +206,20 @@ final class ContentRepository
         $existing = $existingId !== null ? $this->find($collection, $existingId, true) : null;
         if (isset($payload['revision']) && $existing !== null && $payload['revision'] !== ($existing['revision'] ?? '')) throw new ConflictException();
         $entry = $this->normalizeAndValidate($collection, $payload, $user, $existing, $autoResolveSlugConflicts, $validateOnlyFields);
-        $site = new \CometCMS\Site\SiteRepository($this->workspace);
+        $site = new SiteRepository($this->workspace);
         $site->validateEntryUrls($site->settings(), $entry);
+        $pageFields = array_filter($site->types()[$collection]['fields'] ?? [], static fn(array $field): bool => $field['type'] === 'page');
+        if ($pageFields && ($existing === null || array_intersect_key($payload, $pageFields))) {
+            $places = $this->pagePlaces($site, $collection, $entry);
+            foreach ($places as $field => $place) {
+                if (!isset($pageFields[$field])) continue;
+                if (array_key_exists($field, $payload) && ($existing !== null || isset($entry['values'][$field]))) {
+                    PageEditing::validate($site, $field, $place, $existing[$field] ?? null, LayoutSchema::pageNodes($entry['values'][$field] ?? null));
+                }
+                if ($existing !== null || ($place['props']['content_mode'] ?? '') !== 'starter' || isset($entry['values'][$field])) continue;
+                $entry['values'][$field] = LayoutSchema::pageValue(LayoutSchema::withNewIds($place['children'])) + ['owned' => true];
+            }
+        }
         $locale = $this->locale((string) ($payload['locale'] ?? ''));
         $oldStatus = $existing['publication'][$locale]['status'] ?? null;
 
@@ -192,6 +243,13 @@ final class ContentRepository
         return $this->resolveLocaleFields($entry, $this->locale((string) ($payload['locale'] ?? '')));
     }
 
+    private function pagePlaces(SiteRepository $site, string $collection, array $entry): array
+    {
+        $resolved = $this->resolveLocaleFields($entry, $this->locale());
+        $match = SiteRepository::resolveTemplate($site->templates($collection, 'detail'), $resolved, $entry['page_template'] ?? '');
+        return LayoutSchema::pagePlaces($site->layout($collection, 'detail', $match['template']['id']));
+    }
+
     /**
      * Save an entry's page content from the page builder, or clear it with
      * null so the entry shows its layout's default content again. Page
@@ -205,7 +263,16 @@ final class ContentRepository
             if ($revision !== null && $revision !== ($existing['revision'] ?? '')) throw new ConflictException();
             if (($this->types->find($collection)['fields'][$field]['type'] ?? '') !== 'page') throw new ValidationException([$field => 'Choose a page content field.']);
             $entry = $this->stored($existing);
-            $entry['values'][$field] = $this->fields->get('page')->normalize($nodes, []);
+            $site = new SiteRepository($this->workspace);
+            $place = $this->pagePlaces($site, $collection, $existing)[$field] ?? null;
+            if ($place && $nodes !== null && $place['props']['editing'] !== 'freeform') {
+                PageEditing::validate($site, $field, $place, $existing[$field] ?? null, LayoutSchema::normalize($nodes));
+            }
+            $starter = ($place['props']['content_mode'] ?? '') === 'starter';
+            if ($starter && $nodes === null) $nodes = LayoutSchema::withNewIds($place['children']);
+            $entry['values'][$field] = $starter
+                ? LayoutSchema::pageValue($nodes) + ['owned' => true]
+                : $this->fields->get('page')->normalize($nodes, []);
             $entry['revision'] = bin2hex(random_bytes(12));
             $entry['updated_at'] = Security::now();
             $entry['updated_by'] = $user['id'] ?? null;
@@ -418,7 +485,7 @@ final class ContentRepository
         $entry['revision'] = bin2hex(random_bytes(12));
 
         if ($authorize !== null) $authorize($current, $entry, $this->revisionChanges($current, $entry));
-        $site = new \CometCMS\Site\SiteRepository($this->workspace);
+        $site = new SiteRepository($this->workspace);
         $site->validateEntryUrls($site->settings(), $entry);
 
         $this->writeRevision($collection, $id, $current, 'content.revision_restore', $user);
@@ -504,7 +571,7 @@ final class ContentRepository
         }
         $entry['updated_at'] = Security::now();
         $entry['revision'] = bin2hex(random_bytes(12));
-        $site = new \CometCMS\Site\SiteRepository($this->workspace);
+        $site = new SiteRepository($this->workspace);
         $site->validateEntryUrls($site->settings(), $entry);
         $this->store->write($this->stored($entry), $collection, $id);
         (new TrashStore($this->workspace))->removeContent($collection, $id);
@@ -585,7 +652,7 @@ final class ContentRepository
         return $at === false || $at <= time();
     }
 
-    public function query(string $collection, array $params, bool $admin = false, array $overrides = []): array
+    public function query(string $collection, array $params, bool $admin = false, array $overrides = [], ?callable $visible = null): array
     {
         $entries = $this->storedEntries($collection);
         if (!$admin || ($params['trash'] ?? '') !== '1') {
@@ -600,6 +667,10 @@ final class ContentRepository
         $locale = $this->locale((string) ($params['locale'] ?? ''));
         if (!$admin) $entries = array_values(array_filter($entries, fn(array $entry): bool => $this->isPubliclyVisible($entry, $locale)));
         $entries = array_map(fn(array $entry): array => $this->resolveLocaleFields($entry, $locale, !$admin), $entries);
+
+        if ($visible !== null) {
+            $entries = array_values(array_filter($entries, $visible));
+        }
 
         $entries = ContentQuery::applySearch($this->types, $entries, (string) ($params['q'] ?? ''), $collection);
         $entries = ContentQuery::applyFilters($entries, ContentQuery::filtersFromParams($this->types, $params, $collection));

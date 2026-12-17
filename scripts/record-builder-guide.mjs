@@ -103,6 +103,8 @@ try {
   await click(button('2 columns'));
   const column = canvas.locator('[data-kind="column"]').last();
   await click(column);
+  // Selecting the column shows the Inspector in the palette's place.
+  await click(button('Add'));
   await click(button('Heading'));
   await canvas.locator('[data-kind="heading"]').last().waitFor();
   await pause(1500);
@@ -124,7 +126,6 @@ try {
 
   // Remove selection and panels so device differences are easy to see.
   await page.keyboard.press('Escape');
-  await click(button('Add'));
   await click(button('Inspector'));
   await pause();
   begin('responsive-preview');

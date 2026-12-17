@@ -39,6 +39,10 @@ return [
     'site' => [
         'max_revisions' => 55,
         'forms' => [
+            // Exact IPs of reverse proxies that append the real client IP to X-Forwarded-For.
+            'trusted_proxies' => [],
+            'workspace_attempts' => 20,
+            'quarantine_limit' => 1000,
             // Per-file and total attachment budget for public website forms.
             'max_upload_bytes' => 10 * 1024 * 1024,
             'captcha' => [

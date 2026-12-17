@@ -282,6 +282,9 @@ final class ContentTypeRepository
         foreach (['label', 'description', 'placeholder'] as $key) {
             if (array_key_exists($key, $config)) $config[$key] = LocalizedValue::normalize($config[$key], $text, $locales);
         }
+        if (is_array($config['layout'] ?? null) && isset($config['layout']['heading'])) {
+            $config['layout']['heading'] = LocalizedValue::normalize($config['layout']['heading'], $text, $locales);
+        }
         if (($config['type'] ?? '') === 'select' && is_array($config['options'] ?? null) && !array_is_list($config['options'])) {
             foreach ($config['options'] as &$label) $label = LocalizedValue::normalize($label, $text, $locales);
             unset($label);

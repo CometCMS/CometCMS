@@ -227,6 +227,7 @@
 </template>
 
 <script setup>
+import { updateAvailable } from "../composables/navigationBadges.js";
 import PageHeader from "../components/PageHeader.vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { Icon } from "@iconify/vue";
@@ -304,6 +305,7 @@ async function checkForUpdates() {
   try {
     const res = await api.update.check();
     status.value = res.data;
+    updateAvailable.value = !!(res.data.update_available || res.data.staged_update);
     if (res.data.update_available) {
       toast.success(t("updates.newAvailable"));
     } else {
@@ -345,6 +347,7 @@ async function installUpdate() {
       update_available: false,
       message: t("updates.upToDate"),
     };
+    updateAvailable.value = false;
     showInstallModal.value = false;
     toast.success(
       t("updates.installedToast", { version: res.data.installed_version }),

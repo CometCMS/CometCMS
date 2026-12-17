@@ -105,6 +105,11 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   const fieldDialog = ref(null)
   /** Why a new page content element could not get a field of its own. */
   const pageFieldError = ref('')
+  const pageEditing = ref('freeform')
+  const constrained = computed(() => pageEditing.value !== 'freeform')
+  const flexible = computed(() => pageEditing.value === 'flexible')
+  const isPageSection = (id) => flexible.value && nodes.value.some(node => node.id === id)
+
   const locale = ref('')
   const defaultLocale = computed(() => settings.value?.default_locale || 'en')
   // The default language edits the shared design; every other language only translates its texts.
@@ -136,6 +141,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   let lastChange = 0
   /** JSON of the linked state as the history last saw it. */
   let linkedSnapshot = readLinked()
+  let restoring = false
 
   const selected = computed(() => (selectedId.value ? findNode(nodes.value, selectedId.value) : null))
   const isDirty = computed(() => serializedNodes.value !== savedSnapshot.value)
@@ -181,6 +187,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
    * the baseline, e.g. after it was saved or reloaded.
    */
   function linkedChanged({ record: recordStep = true } = {}) {
+    if (restoring) return
     const current = readLinked()
     if (current === linkedSnapshot) return
     const previous = linkedSnapshot
@@ -234,9 +241,14 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   function restore(step) {
     nodes.value = JSON.parse(step.nodes)
     if (linked && step.linked !== 'null' && step.linked !== linkedSnapshot) {
-      // Set the snapshot first so the change this causes is not recorded again.
-      linkedSnapshot = step.linked
-      linked.set(JSON.parse(step.linked))
+      // The changes this causes are not edits; state made of several parts even reports one halfway.
+      restoring = true
+      try {
+        linkedSnapshot = step.linked
+        linked.set(JSON.parse(step.linked))
+      } finally {
+        restoring = false
+      }
     }
     lastCoalesce = ''
     keepSelection()
@@ -389,6 +401,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
    * where it is, and so does an instance's content for an area of its component.
    */
   function isLockedRoot(id) {
+    if (constrained.value) return !isPageSection(id)
     if (rootKind.value && nodes.value[0]?.id === id) return true
     const node = id ? findNode(nodes.value, id) : null
     return node?.kind === AREA_CONTENT && !isRemovedArea(node)
@@ -549,6 +562,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   }
 
   function updateValue(id, group, key, value) {
+    if (constrained.value && (group !== 'props' || !spec.value?.kinds?.[findNode(nodes.value, id)?.kind]?.props?.[key]?.localized)) return
     mutate((tree) => {
       const node = findNode(tree, id)
       if (!node) return
@@ -607,6 +621,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Edit as the inspector does: on tablet/mobile or in a state, overridable keys change only there. */
   function editValue(id, group, key, value) {
+    if (constrained.value) return updateValue(id, group, key, value)
     const node = findNode(nodes.value, id)
     const target = node ? overrideTarget(node, group, key) : null
     if (node && !editableInState(node, group, key)) return
@@ -620,6 +635,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Several edits as one step, e.g. both offsets of a moved element; each goes where editValue() would put it. */
   function editValues(id, group, values) {
+    if (constrained.value) return false
     if (translating.value) return
     mutate((tree) => {
       const node = findNode(tree, id)
@@ -638,6 +654,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   }
 
   function resetOverride(id, overrideGroup, variant, group, key) {
+    if (constrained.value) return false
     if (translating.value) return
     mutate((tree) => {
       const node = findNode(tree, id)
@@ -674,6 +691,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   function translationState(node, group, key) { return localizedState(node[group]?.[key], locale.value || defaultLocale.value, defaultLocale.value) }
 
   function renameNode(id, value) {
+    if (constrained.value) return false
     if (translating.value) return false
     const node = findNode(nodes.value, id)
     // Area content is named after its component's area.
@@ -699,6 +717,10 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Insert a new node near `targetId` (default: the selection), or at the end. */
   function insert(node, targetId = selectedId.value) {
+    if (constrained.value) {
+      if (!flexible.value || node.kind !== COMPONENT || componentOf(node)?.root !== 'section') return false
+      targetId = null
+    }
     if (translating.value) return false
     const result = insertion(node, targetId)
     if (!placeable(result)) return false
@@ -723,6 +745,27 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Complete a drag: insert a palette node or move an existing one. */
   function dropAt(targetId, position) {
+    if (constrained.value) {
+      const current = drag.value
+      drag.value = null
+      if (!flexible.value || translating.value || !current) return false
+      if (current.source === 'palette') {
+        const node = current.create()
+        if (node.kind !== COMPONENT || !canInsertComponent(componentOf(node) ?? {})) return false
+        const target = nodes.value.findIndex(item => item.id === targetId)
+        const index = target < 0 ? nodes.value.length : target + Number(position !== 'before')
+        mutate(tree => tree.splice(index, 0, node))
+        selectNew(node, node)
+        return true
+      }
+      if (!isPageSection(current.id) || !isPageSection(targetId) || targetId === current.id || position === 'inside') return false
+      const from = nodes.value.findIndex(node => node.id === current.id)
+      const to = nodes.value.findIndex(node => node.id === targetId)
+      const index = to + Number(position === 'after') - Number(from < to)
+      if (from === index) return false
+      mutate(tree => tree.splice(index, 0, ...tree.splice(from, 1)))
+      return true
+    }
     if (translating.value) return false
     const current = drag.value
     drag.value = null
@@ -772,6 +815,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   }
 
   function duplicate(id = selectedId.value) {
+    if (constrained.value) return false
     if (translating.value) return false
     if (!id || isLockedRoot(id) || isCard(findNode(nodes.value, id)) || holdsPageContent(findNode(nodes.value, id)) || findNode(nodes.value, id)?.kind === AREA_CONTENT) return
     let copy = null
@@ -805,6 +849,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Rearrange the columns around `id` into `spans`, or stack them with 'stacked'. */
   function setColumns(id, layout) {
+    if (constrained.value) return false
     if (translating.value) return false
     mutate((tree) => {
       const node = findNode(tree, id)
@@ -830,6 +875,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Insert an empty one-column section after the section that contains `id`. */
   function addSectionAfter(id) {
+    if (constrained.value) return false
     if (translating.value) return false
     if (rootKind.value) return
     const section = id ? [...ancestors(nodes.value, id), findNode(nodes.value, id)].find((node) => node?.kind === 'section') : null
@@ -846,6 +892,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Paste the copied node after `id` (or inside it when it is a container). */
   function paste(id = selectedId.value) {
+    if (constrained.value) return false
     if (translating.value) return false
     sharedClipboard.refresh()
     if (!clipboard.value) return false
@@ -880,6 +927,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Apply the copied style, keeping only what the target kind supports. */
   function pasteStyle(id = selectedId.value) {
+    if (constrained.value) return false
     if (translating.value) return false
     sharedClipboard.refresh()
     if (!styleClipboard.value || !id) return
@@ -892,6 +940,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   }
 
   function openContextMenu(id, x, y) {
+    if (constrained.value) return
     sharedClipboard.refresh()
     if (id) selectedId.value = id
     contextMenu.value = { id: id ?? selectedId.value, x, y }
@@ -908,6 +957,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
     if (kind === 'tabs' && children.length === 0) {
       children = [1, 2].map((index) => make('tab', { title: t('site.tabs.tabTitle', { number: index }) }))
     }
+    if (kind === PAGE_CONTENT) props = { content_mode: 'starter', ...props }
     const node = createNode(spec.value, kind, props, style, children)
     if (kind === 'row' && children.length === 0) {
       applyColumnPreset(spec.value, node, [12])
@@ -922,6 +972,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   }
 
   function canInsertComponent(component) {
+    if (constrained.value) return flexible.value && component.root === 'section'
     // Components fit every type; a field the shown entry lacks just stays empty.
     return component.id !== componentId.value
   }
@@ -1000,6 +1051,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
    * to the type being edited.
    */
   async function convertToComponent(id, name) {
+    if (constrained.value) return false
     const node = findNode(nodes.value, id)
     if (!canConvert(node)) return null
     const source = clone(node)
@@ -1033,6 +1085,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
    * entries start with it.
    */
   async function convertToField(id, label) {
+    if (constrained.value) return false
     if (translating.value) return false
     const node = findNode(nodes.value, id)
     if (!canMakeField(node)) return null
@@ -1057,6 +1110,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Give the collection `id` a card of its own, starting from its type's standard card. */
   async function customizeCard(id) {
+    if (constrained.value) return false
     if (translating.value) return false
     const node = findNode(nodes.value, id)
     if (node?.kind !== 'collection' || node.children?.length) return null
@@ -1084,6 +1138,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Go back to the type's standard card. */
   function resetCard(id) {
+    if (constrained.value) return false
     if (translating.value) return false
     mutate((tree) => {
       const node = findNode(tree, id)
@@ -1177,6 +1232,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Replace an instance with an editable copy of its component, with what it shows in each content area in place. */
   async function detach(id) {
+    if (constrained.value) return false
     if (translating.value) return false
     const node = findNode(nodes.value, id)
     if (node?.kind !== COMPONENT || !componentApi.load) return false
@@ -1314,7 +1370,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
     replaceWithInstance, convertToComponent, detach, editComponent,
     componentTrees, loadComponentTree, isEditable, toggleEditable, instanceFields, hasInstanceValue, setInstanceValue, resetInstanceValue,
     fieldDialog, canMakeField, convertToField,
-    pageFields, placedPageFields, freePageFields, canAddPageField, setUpPageArea, choosePageArea, renamePageField, pageFieldError, holdsPageContent,
+    pageEditing, constrained, flexible, pageFields, placedPageFields, freePageFields, canAddPageField, setUpPageArea, choosePageArea, renamePageField, pageFieldError, holdsPageContent,
   }
 
   provide(KEY, api)

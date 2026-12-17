@@ -19,7 +19,7 @@
           <LocalizedInput id="site-title-template" v-model="settings.title_template" class="w-full"  />
           <p class="mt-1 text-xs text-slate-500">{{ t("site.overview.titleTemplateHint") }}</p>
         </div>
-        <div>
+        <div id="site-share-image-setting" class="scroll-mt-24">
           <span class="form-label">{{ t("site.overview.shareImage") }}</span>
           <LocalizedInput v-model="settings.og_image"><template #default="{ value, update }"><MediaSelect :model-value="value" name="site-og-image" @update:model-value="update" /></template></LocalizedInput>
         </div>
@@ -27,7 +27,7 @@
           <label class="form-label" for="site-description">{{ t("site.overview.metaDescription") }}</label>
           <LocalizedInput id="site-description" v-model="settings.description" multiline rows="2" maxlength="300" class="w-full" />
         </div>
-        <label class="flex items-start gap-3 md:col-span-2">
+        <label id="site-noindex" class="flex scroll-mt-24 items-start gap-3 md:col-span-2">
           <ToggleSwitch v-model="settings.noindex" />
           <span>
             <span class="block text-sm font-medium text-slate-700">{{ t("site.overview.noindex") }}</span>

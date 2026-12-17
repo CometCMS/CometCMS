@@ -106,3 +106,12 @@ test('role repository defaultPermissions falls back for unknown ids', function (
         RoleRepository::defaultPermissions('missing')
     );
 });
+
+test('role descriptions persist independently of advanced permissions', function (): void {
+    $roles = new RoleRepository();
+    $rules = [['effect' => 'deny', 'actions' => ['content.update'], 'resources' => ['content:a:*', 'content:b:*'], 'conditions' => ['locales' => ['de']]]];
+    $roles->create(['id' => 'writers', 'description' => 'Drafts', 'permissions' => $rules]);
+    $roles->update('writers', ['description' => 'Articles']);
+    assert_same('Articles', $roles->find('writers')['description']);
+    assert_same($rules, $roles->permissions('writers'));
+});

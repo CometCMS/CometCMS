@@ -21,10 +21,16 @@ export function defaultTemplate() {
   return { id: DEFAULT_TEMPLATE, name: 'Default', conditions: [], header: FRAME_DEFAULT, footer: FRAME_DEFAULT }
 }
 
+/** Whether a page kind can have templates besides the default. List pages have no entry to choose by, so they have one layout. */
+export function allowsTemplates(variant) {
+  return variant === 'detail'
+}
+
 /** A page kind's templates in order, the default last. */
 export function templateList(templates, type, variant) {
   const list = templates?.[type]?.[variant]
-  return Array.isArray(list) && list.length ? list : [defaultTemplate()]
+  if (!Array.isArray(list) || !list.length) return [defaultTemplate()]
+  return allowsTemplates(variant) ? list : [list.find((template) => template.id === DEFAULT_TEMPLATE) ?? defaultTemplate()]
 }
 
 /**
@@ -70,7 +76,6 @@ export function withoutTemplate(templates, type, variant, id) {
   return withTemplateList(templates, type, variant, templateList(templates, type, variant).filter((template) => template.id !== id))
 }
 
-/** Components that can stand in for a header or footer: sections, shared or of this type. */
 /** Section components can be any layout's header or footer. */
 export function frameComponents(components) {
   return (components ?? []).filter((component) => component.root === 'section')
@@ -85,6 +90,35 @@ export function frameLabel(t, value, region, components) {
   if (value === FRAME_NONE) return t(`site.frame.none.${region}`)
   if (value === FRAME_DEFAULT) return t(`site.frame.default.${region}`)
   return components?.find((component) => component.id === value)?.name ?? t('site.frame.missing')
+}
+
+/** Templates that apply on their own, in the order they are tried; the default one always applies last. */
+export const isAutomatic = (template) => template.id !== DEFAULT_TEMPLATE && !template.manual
+
+/**
+ * How a template finds its pages: `picked` on each page, `selected` pages
+ * listed in the template, or `rules` (which may also name pages). The stored
+ * form stays `manual` and `conditions`.
+ */
+export function assignmentMode(template) {
+  if (template.manual) return 'picked'
+  return isSelection(template.conditions) ? 'selected' : 'rules'
+}
+
+const isSelection = (conditions) => conditions.length === 1 && conditions[0].field === 'uid'
+
+/**
+ * The changes that make a template find its pages another way. `previous` is
+ * what that way used before, so switching back and forth loses nothing;
+ * without it, `firstRule` starts a list of rules.
+ */
+export function withAssignment(template, mode, { previous = null, firstRule = null } = {}) {
+  // Conditions stay stored while a template is only picked. `undefined` drops the key, like the server does.
+  if (mode === 'picked') return { manual: true }
+  const fits = isSelection(template.conditions) === (mode === 'selected') && template.conditions.length
+  const conditions = previous ?? (fits ? template.conditions
+    : mode === 'selected' ? [{ field: 'uid', op: 'equals', value: [] }] : firstRule ? [firstRule] : [])
+  return { manual: undefined, conditions }
 }
 
 /** The comparisons a condition on a field of this type can make (mirrors SiteRepository::conditionOps()). */
@@ -157,6 +191,18 @@ export function conditionLabel(t, condition, type, entries = []) {
 
 /** Why a page uses its template, in words (see SiteRepository::resolveTemplate() and PageRenderer::areaTemplate()). */
 export function reasonLabel(t, reason, template, type) {
+  if (reason === 'conditions' && template?.conditions?.length && assignmentMode(template) === 'selected') return t('site.templates.reason.selected')
   if (reason === 'conditions') return t('site.templates.reason.conditions', { conditions: (template?.conditions ?? []).map((condition) => conditionLabel(t, condition, type)).join(', ') })
   return t(`site.templates.reason.${reason}`)
+}
+
+/** How many pages use a layout, in words. */
+export function usageCount(t, count) {
+  return count === 0 ? t('site.templates.usedByNone') : count === 1 ? t('site.templates.usedByOne') : t('site.templates.usedByCount', { count })
+}
+
+/** Who uses a layout, naming the latest pages: "Used by 7 pages: A, B, C, D, E…". */
+export function usageSummary(t, usage) {
+  const names = usage.entries.map((entry) => entry.title).join(', ')
+  return `${usageCount(t, usage.count)}${names ? `: ${names}` : ''}${usage.count > usage.entries.length ? ' …' : ''}`
 }

@@ -308,3 +308,25 @@ test('captcha page caches refresh when credentials become ready or public keys c
         assert_true(str_contains($rotated['body'], 'data-sitekey="rotated-public"'));
     });
 });
+
+test('adaptive captcha skips clean submissions and challenges or holds suspicious ones', function (): void {
+    comet_captcha_test_config(function (): void {
+        [$site, $forms, $form] = comet_captcha_test_setup();
+        $form['spam'] = ['level' => 'custom', 'threshold' => 20, 'adaptive' => true, 'keywords' => 'special offer'];
+        $calls = 0;
+        $captcha = new FormCaptcha($site, static function () use (&$calls, $form): string {
+            $calls++;
+            return json_encode(comet_captcha_test_response($form));
+        });
+        $submission = new FormSubmission($site, $forms, ContentRepository::make(), null, $captcha);
+        $input = ['fields' => ['name' => 'Ada', 'email' => 'ada@example.com', 'consent' => '1']];
+        assert_true(isset($submission->submit($form, $input, 'visitor')['entry']));
+        $input['fields']['message'] = 'Special offer';
+        assert_true(isset($submission->submit($form, $input + ['_adaptive' => '1'], 'visitor')['errors']['captcha']));
+        assert_same(0, $calls);
+        assert_true(isset($submission->submit($form, $input + ['cf-turnstile-response' => 'token'], 'visitor')['entry']));
+        assert_same(1, $calls);
+        assert_same(['status' => 'sent'], $submission->submit($form, $input, 'visitor'));
+        assert_same(1, (new \CometCMS\Site\FormSpamFolder($site))->review()['total']);
+    });
+});

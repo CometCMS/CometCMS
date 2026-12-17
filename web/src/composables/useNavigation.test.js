@@ -36,10 +36,14 @@ describe('admin navigation', () => {
   it('exposes all design tools while keeping content directly accessible', () => {
     useContentTypesStore().list = [{ name: 'pages', label: 'Pages' }]
     expect(item('page-builder').children.map((entry) => entry.to)).toEqual([
-      '/page-builder/design', '/page-builder/templates', '/page-builder/menus', '/page-builder/components', '/page-builder/fonts',
+      '/page-builder/design', '/page-builder/fonts', '/page-builder/templates', '/page-builder/components',
     ])
     expect(item('content:pages').to).toBe('/content/pages')
     expect(item('content:pages').children).toBeUndefined()
+    expect(item('website-menus').to).toBe('/page-builder/menus')
+    expect(navigation.isActive(item('page-builder'), '/page-builder/menus')).toBe(false)
+    expect(navigation.groups.value.map(group => group.key)).toEqual(['main', 'content', 'website', 'admin', 'system'])
+    expect(item('connect').children.map(child => child.key)).toEqual(['connect-api', 'connect-tokens', 'connect-webhooks', 'connect-mcp'])
     expect(item('media').to).toBe('/media')
     useSiteStore().pageBuilderActive = false
     expect(item('page-builder')).toBeUndefined()
@@ -49,19 +53,29 @@ describe('admin navigation', () => {
   it('mirrors website settings tabs and highlights forms and extensions', () => {
     const site = useSiteStore()
     expect(item('website-settings').children.map((entry) => entry.to)).toEqual([
-      '/website/general', '/website/seo', '/website/extensions',
+      '/website/general', '/website/seo',
     ])
     site.data = { ...site.data, types: [{ name: 'contact', allow_submissions: true }] }
     const settings = item('website-settings')
     expect(settings.children.map((entry) => entry.to)).toEqual([
-      '/website/general', '/website/seo', '/website/forms', '/website/extensions',
+      '/website/general', '/website/seo', '/website/forms',
     ])
-    for (const path of ['/website/forms', '/website/extensions']) {
-      expect(navigation.isActive(settings, path)).toBe(true)
-      expect(navigation.isActive(settings.children.find((entry) => entry.to === path), path)).toBe(true)
-    }
+    expect(navigation.isActive(settings, '/website/forms')).toBe(true)
+    expect(navigation.isActive(settings, '/website/extensions')).toBe(false)
+    expect(navigation.isActive(item('website-extensions'), '/website/extensions')).toBe(true)
     site.data.types[0].allow_submissions = false
     expect(item('website-settings').children.some((entry) => entry.key === 'website-forms')).toBe(false)
+  })
+
+  it('keeps navigation independent of design permissions and exposes forms before the site loads', () => {
+    grant('site.manage')
+    useContentTypesStore().list = [{ name: 'contact', allow_submissions: true }]
+    expect(item('website-settings').children.at(-1).key).toBe('website-forms')
+    expect(navigation.isActive(item('website-menus'), '/page-builder/menus')).toBe(true)
+    expect(navigation.isActive(item('page-builder').children[0], '/page-builder')).toBe(true)
+    grant('site.layouts')
+    expect(item('website-menus')).toBeUndefined()
+    expect(navigation.isActive(item('page-builder').children[0], '/page-builder')).toBe(true)
   })
 
   it('hides unavailable setup options and simplifies a section with one permitted destination', () => {
@@ -123,7 +137,7 @@ describe('navigation disclosure', () => {
     expect(sections.isExpanded(design)).toBe(true)
     sections.toggle(design)
     expect(sections.isExpanded(design)).toBe(false)
-    path.value = '/page-builder/menus'
+    path.value = '/page-builder/templates'
     await nextTick()
     expect(sections.isExpanded(design)).toBe(true)
   })

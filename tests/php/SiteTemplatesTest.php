@@ -104,14 +104,18 @@ test('saving templates rejects unknown parts and conditions that do not fit', fu
         ['blog' => ['detail' => [comet_template_test('a', [], [['field' => 'author', 'op' => 'equals', 'value' => 'ada']])]]],
         ['blog' => ['detail' => [comet_template_test('a', [], [['field' => 'category', 'op' => 'equals', 'value' => ['tips']]])]]],
         ['blog' => ['detail' => [SiteRepository::defaultTemplate() + ['conditions' => []], comet_template_test('default', [], [['field' => 'body', 'op' => 'empty']])]]],
-        ['blog' => ['index' => [comet_template_test('a', [], [['field' => 'body', 'op' => 'empty']])]]],
+        ['blog' => ['index' => [comet_template_test('a'), $default]]],
     ] as $templates) {
         assert_throws(ValidationException::class, fn() => $site->saveTemplates($templates), json_encode($templates));
     }
 
     // Unknown keys are dropped and the default template moves last.
-    $saved = $site->saveTemplates(['blog' => ['index' => [$default, comet_template_test('a', ['header' => $blog['id'], 'content' => 'default', 'sidebar' => 'none'])]]]);
-    assert_same([comet_template_test('a', ['header' => $blog['id']]), $default], $saved['blog']['index']);
+    $saved = $site->saveTemplates(['blog' => ['detail' => [$default, comet_template_test('a', ['header' => $blog['id'], 'content' => 'default', 'sidebar' => 'none'])]]]);
+    assert_same([comet_template_test('a', ['header' => $blog['id']]), $default], $saved['blog']['detail']);
+    // List pages have one layout: the default, whose header and footer can still change.
+    $saved = $site->saveTemplates(['blog' => ['index' => [SiteRepository::defaultTemplate(['header' => $blog['id']])]]]);
+    assert_same([SiteRepository::defaultTemplate(['header' => $blog['id']])], $saved['blog']['index']);
+    assert_throws(ValidationException::class, fn() => $site->createTemplate('blog', 'index', 'Second'));
     // Components fit every type, so another type's section works as a footer.
     $saved = $site->saveTemplates(['blog' => ['detail' => [comet_template_test('a', ['footer' => $about['id']]), $default]]]);
     assert_same($about['id'], $saved['blog']['detail'][0]['footer']);
@@ -387,4 +391,61 @@ PHP;
 
     [$status, $body] = comet_admin_request('admin', $seed, 'GET', '/admin/api/site/layouts/blog/detail?entry=tip', $controller . '->layout("blog", "detail");');
     assert_same(['tips', 'tips', 'conditions'], [$body['data']['template'], $body['data']['shown_template']['live'], $body['data']['shown_template']['reason']]);
+});
+
+test('template usage names the entries using each template by pick, selection, rule and default', function (): void {
+    $seed = <<<'PHP'
+(new \CometCMS\Content\ContentTypeRepository())->save(['name' => 'blog', 'fields' => ['category' => ['type' => 'text'], 'design' => ['type' => 'page']]]);
+$content = \CometCMS\Content\ContentRepository::make();
+$chosen = $content->save('blog', ['title' => 'Chosen', 'category' => 'news'], ['id' => 'admin']);
+$site = new \CometCMS\Site\SiteRepository();
+$site->createTemplate('blog', 'detail', 'Picked', '', ['manual' => true]);
+$site->createTemplate('blog', 'detail', 'Selected', '', ['conditions' => [['field' => 'uid', 'op' => 'equals', 'value' => [$chosen['uid']]]]]);
+$site->createTemplate('blog', 'detail', 'Tips', '', ['conditions' => [['field' => 'category', 'op' => 'equals', 'value' => 'tips']]]);
+$site->saveLayout('blog', 'detail', [['id' => 'title', 'kind' => 'heading', 'props' => ['text' => 'Tips', 'level' => 'h1']]], area: 'tips');
+$content->save('blog', ['title' => 'Picks', 'category' => 'tips', 'page_template' => 'picked'], ['id' => 'admin']);
+$content->save('blog', ['title' => 'Matches', 'category' => 'tips', 'design' => ['nodes' => [['id' => 's', 'kind' => 'section', 'children' => []]]]], ['id' => 'admin']);
+for ($i = 0; $i < 7; $i++) $content->save('blog', ['title' => 'Other ' . $i, 'category' => 'news'], ['id' => 'admin']);
+PHP;
+    $call = '(new \CometCMS\Controllers\Admin\SiteController(new \CometCMS\Core\Http()))->templateUsage("blog", "detail");';
+    [$status, $body] = comet_admin_request('admin', $seed, 'GET', '/admin/api/site/templates/blog/detail/usage', $call);
+    assert_same(200, $status);
+    $titles = array_map(static fn(array $usage): array => array_column($usage['entries'], 'title'), $body['data']);
+    assert_same([['Picks'], ['Chosen'], ['Matches']], [$titles['picked'], $titles['selected'], $titles['tips']]);
+    assert_same([7, 5], [$body['data']['default']['count'], count($titles['default'])], 'Only the latest entries are named.');
+    assert_same([true, false], [$body['data']['picked']['content_area'], $body['data']['tips']['content_area']]);
+    assert_same([false, true], [$body['data']['picked']['hidden_content'], $body['data']['tips']['hidden_content']], 'Content saved for an area the template does not place.');
+
+    [$status] = comet_admin_request('writer', $seed . "\n" . '$users->create("writer", "secret-password", "editor");', 'GET', '/admin/api/site/templates/blog/detail/usage', $call);
+    assert_same(403, $status, 'Only those who edit layouts see where they are used.');
+});
+
+test('the content list names the layout of each entry when asked, and only for types with website pages', function (): void {
+    $seed = <<<'PHP'
+$types = new \CometCMS\Content\ContentTypeRepository();
+$types->save(['name' => 'blog', 'fields' => ['category' => ['type' => 'text']]]);
+$types->save(['name' => 'notes', 'fields' => []]);
+$site = new \CometCMS\Site\SiteRepository();
+$site->saveSettings(['routes' => ['blog' => ['enabled' => true]]]);
+$site->createTemplate('blog', 'detail', 'Tips', '', ['conditions' => [['field' => 'category', 'op' => 'equals', 'value' => 'tips']]]);
+$content = \CometCMS\Content\ContentRepository::make();
+$content->save('blog', ['title' => 'Plain', 'category' => 'news'], ['id' => 'admin']);
+$content->save('blog', ['title' => 'Matching', 'category' => 'tips'], ['id' => 'admin']);
+$content->save('blog', ['title' => 'Picked', 'category' => 'news', 'page_template' => 'tips'], ['id' => 'admin']);
+$content->save('notes', ['title' => 'Note'], ['id' => 'admin']);
+PHP;
+    $list = static fn(string $type, string $query): array => comet_admin_request('admin', $seed, 'GET', '/admin/api/content/' . $type . $query,
+        '(new \CometCMS\Controllers\Admin\ContentController(new \CometCMS\Core\Http()))->index("' . $type . '");')[1];
+
+    $body = $list('blog', '?layouts=1');
+    $layouts = [];
+    foreach ($body['data'] as $entry) {
+        $layout = $body['meta']['layouts'][$entry['uid']];
+        $layouts[$entry['title']] = [$layout['id'], $layout['reason']];
+    }
+    ksort($layouts);
+    assert_same(['Matching' => ['tips', 'conditions'], 'Picked' => ['tips', 'picked'], 'Plain' => ['default', 'default']], $layouts);
+
+    assert_false(array_key_exists('layouts', $list('blog', '')['meta']), 'Other lists do not pay for it.');
+    assert_same([], $list('notes', '?layouts=1')['meta']['layouts']);
 });

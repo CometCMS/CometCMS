@@ -63,6 +63,11 @@ const routes = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/roles/:mode(new|edit|copy)/:id?',
+    component: () => import('../views/RolesView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/backups',
     component: () => import('../views/BackupRestoreView.vue'),
     meta: { requiresAuth: true },

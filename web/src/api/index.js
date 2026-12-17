@@ -329,7 +329,7 @@ export const api = {
 
   // Content types
   contentTypes: {
-    list:   ()           => request('GET',    '/content-types'),
+    list:   (workspace)  => request('GET',    '/content-types', null, workspace),
     get:    (name)       => request('GET',    `/content-types/${name}`),
     create: (data)       => request('POST',   '/content-types', data),
     update: (name, data) => request('PUT',    `/content-types/${name}`, data),
@@ -339,7 +339,7 @@ export const api = {
 
   // Content
   content: {
-    list:        (col, params = {})          => request('GET',    withQuery(`/content/${col}`, params)),
+    list:        (col, params = {}, workspace) => request('GET', withQuery(`/content/${col}`, params), null, workspace),
     get:         (col, id)                   => request('GET',    `/content/${col}/${id}`),
     create:      (col, data, params = {})    => request('POST',   withQuery(`/content/${col}`, params), data),
     update:      (col, id, data, params = {})=> request('PUT',    withQuery(`/content/${col}/${id}`, params), data),
@@ -401,6 +401,7 @@ export const api = {
 
   // Roles
   roles: {
+    inspect: (data) => request('POST', '/roles/inspect', data),
     list:   ()          => request('GET',    '/roles'),
     create: (data)      => request('POST',   '/roles', data),
     update: (id, data)  => request('PUT',    `/roles/${id}`, data),
@@ -429,9 +430,11 @@ export const api = {
   // Website
   site: {
     get:          (workspace)            => request('GET',    '/site', null, workspace),
-    status:       ()                     => request('GET',    '/site/status'),
+    status:       (params = {})          => request('GET',    withQuery('/site/status', params)),
     links:        (type, id, params = {}) => request('GET',   withQuery(`/site/links/${type}/${encodeURIComponent(id)}`, params)),
     saveSettings: (data)                 => request('PUT',    '/site/settings', data),
+    formSpam: (page)                     => request('GET', '/site/form-spam?page=' + page),
+    moderateFormSpam: (data)             => request('POST', '/site/form-spam', data),
     saveFormSettings: (data)             => request('PUT',    '/site/form-settings', data),
     saveTheme:    (data, workspace)      => request('PUT',    '/site/theme', data, workspace),
     createThemePreset: (name, theme) => request('POST', '/site/theme/presets', { name, theme }),
@@ -445,6 +448,8 @@ export const api = {
     saveTemplates: (templates, revision) => request('PUT',    '/site/templates', { templates, revision }),
     /** A new template of a page kind, starting as a copy of `from` (default: the default template); saved right away. */
     createTemplate: (type, variant, name, from = '', parts = {}) => request('POST', `/site/templates/${type}/${variant}`, { name, from, parts }),
+    /** Per template id: how many entries use it (`count`), the latest of them (`entries`) and whether it has a content area (`content_area`). */
+    templateUsage: (type, variant) => request('GET', `/site/templates/${type}/${variant}/usage`),
     cardTemplate: (type) => request('GET', `/site/card-template/${type}`),
     /** A template's content area; without `template`, the entry's (or the default) template. */
     layout:       (type, variant, entry = '', template = '') => request('GET', withQuery(`/site/layouts/${type}/${variant}`, { ...(entry ? { entry } : {}), ...(template ? { template } : {}) })),

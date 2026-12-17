@@ -130,7 +130,7 @@ async function checkBlockColors(documentExpression) {
   assert(result.normal && result.hover, 'Block surface, text and links honor Style colors and hover overrides: ' + JSON.stringify(result));
 }
 async function selectBlockMedia(label, file) {
-  await evaluate(`(() => { const label = [...document.querySelectorAll('span')].find((el) => el.textContent === ${JSON.stringify(label)}); const button = [...label.closest('.relative').querySelectorAll('button')].find((el) => el.textContent.trim() === 'Choose media'); button.click(); })()`);
+  await evaluate(`(() => { const label = [...document.querySelectorAll('span')].find((el) => el.textContent === ${JSON.stringify(label)}); const button = label.closest('.relative').querySelector('[data-media-picker]'); button.click(); })()`);
   await waitFor(`!!document.querySelector('[role="dialog"] [title="${file}"]')`, 'media picker image');
   await evaluate(`document.querySelector('[role="dialog"] [title="${file}"]').closest('button').click()`);
   await waitFor('!document.querySelector(\'[role="dialog"][aria-modal="true"]\')', 'media picker closed');

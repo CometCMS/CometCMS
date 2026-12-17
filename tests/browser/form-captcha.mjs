@@ -26,15 +26,20 @@ require __DIR__ . '/app/bootstrap.php';
 $types = new \\CometCMS\\Content\\ContentTypeRepository();
 $types->save(['name' => 'pages']);
 $types->save(['name' => 'scorepages']);
+$types->save(['name' => 'adaptivepages']);
+$types->save(['name' => 'adaptive', 'visibility' => 'private', 'allow_submissions' => true,
+    'submission_settings' => ['captcha' => 'turnstile', 'spam' => ['adaptive' => true, 'level' => 'custom', 'threshold' => 20, 'timing' => false, 'keywords' => 'suspicious']],
+    'fields' => ['message' => ['type' => 'text', 'required' => true]]]);
 foreach (['turnstile', 'recaptcha', 'recaptcha_v3', 'none'] as $provider) {
     $types->save(['name' => $provider, 'visibility' => 'private', 'allow_submissions' => true,
         'submission_settings' => ['captcha' => $provider], 'fields' => ['email' => ['type' => 'text', 'required' => true]]]);
 }
 $content = \\CometCMS\\Content\\ContentRepository::make();
 $content->save('pages', ['title' => 'Contact', 'slug' => 'contact', 'status' => 'published'], ['id' => null]);
+$content->save('adaptivepages', ['title' => 'Contact', 'slug' => 'contact', 'status' => 'published'], ['id' => null]);
 $content->save('scorepages', ['title' => 'Contact', 'slug' => 'contact', 'status' => 'published'], ['id' => null]);
 $site = new \\CometCMS\\Site\\SiteRepository();
-$site->saveSettings(['enabled' => true, 'routes' => ['pages' => ['enabled' => true, 'pattern' => '/pages/{slug}'], 'scorepages' => ['enabled' => true, 'pattern' => '/score/{slug}']]]);
+$site->saveSettings(['enabled' => true, 'routes' => ['adaptivepages' => ['enabled' => true, 'pattern' => '/adaptive/{slug}'], 'pages' => ['enabled' => true, 'pattern' => '/pages/{slug}'], 'scorepages' => ['enabled' => true, 'pattern' => '/score/{slug}']]]);
 $forms = array_column((new \\CometCMS\\Site\\FormRepository($site))->all(), null, 'type');
 $node = \\CometCMS\\Site\\LayoutSchema::node(...);
 $site->saveLayout('pages', 'detail', [$node('section', [], [], [$node('row', [], [], [$node('column', [], [], [
@@ -44,6 +49,9 @@ $site->saveLayout('pages', 'detail', [$node('section', [], [], [$node('row', [],
     $node('form', ['form' => $forms['none']['id']]),
     $node('form', ['form' => $forms['recaptcha_v3']['id']]),
     $node('form', ['form' => $forms['recaptcha_v3']['id']]),
+])])])]);
+$site->saveLayout('adaptivepages', 'detail', [$node('section', [], [], [$node('row', [], [], [$node('column', [], [], [
+    $node('form', ['form' => $forms['adaptive']['id']]),
 ])])])]);
 $site->saveLayout('scorepages', 'detail', [$node('section', [], [], [$node('row', [], [], [$node('column', [], [], [
     $node('form', ['form' => $forms['recaptcha_v3']['id']]),
@@ -206,14 +214,16 @@ $site->saveLayout('scorepages', 'detail', [$node('section', [], [], [$node('row'
 
     // Direct requests cannot bypass verification, including attempts to select "none" in the body.
     const action = await page.locator('form.c-form').first().getAttribute('action');
-    const rejected = await page.request.post(origin + action, { headers: { Accept: 'application/json' }, form: { 'fields[email]': 'ada@example.com', captcha: 'none' } });
+    const tokens = await page.locator('[name="_form_token"]').evaluateAll((els) => els.map(el => el.value));
+    assert.equal(new Set(tokens).size, 6);
+    const rejected = await page.request.post(origin + action, { headers: { Accept: 'application/json' }, form: { _form_token: tokens[0], 'fields[email]': 'ada@example.com', captcha: 'none' } });
     assert.equal(rejected.status(), 422);
     assert.match((await rejected.json()).error.fields.captcha, /verification failed/);
     const redirect = await page.request.post(origin + action, { maxRedirects: 0, form: { _return: base + '/pages/contact', _anchor: 'contact' } });
     assert.equal(redirect.status(), 303);
     assert.equal(redirect.headers().location, base + '/pages/contact#contact-error');
     const scoreAction = await page.locator('form.c-form').last().getAttribute('action');
-    const scoreRejected = await page.request.post(origin + scoreAction, { headers: { Accept: 'application/json' }, form: { 'fields[email]': 'ada@example.com', captcha: 'none' } });
+    const scoreRejected = await page.request.post(origin + scoreAction, { headers: { Accept: 'application/json' }, form: { _form_token: tokens.at(-1), 'fields[email]': 'ada@example.com', captcha: 'none' } });
     assert.equal(scoreRejected.status(), 422);
     assert.match((await scoreRejected.json()).error.fields.captcha, /verification failed/);
   }
@@ -228,6 +238,30 @@ $site->saveLayout('scorepages', 'detail', [$node('section', [], [], [$node('row'
   await page.goto(origin + '/cms/pages/contact');
   await page.waitForFunction(() => window.captchaMocks?.recaptcha.length === 3);
   assert.equal(await page.evaluate(() => window.captchaMocks.recaptcha[0].options.size), 'compact');
+  requests.length = 0;
+  const plain = await browser.newPage({ javaScriptEnabled: false });
+  await plain.goto(origin + '/adaptive/contact');
+  await plain.locator('[name="fields[message]"]').fill('A question without JavaScript');
+  await Promise.all([plain.waitForURL(/-sent$/), plain.locator('form.c-form button').click()]);
+  await plain.close();
+  const adaptive = await page.goto(origin + '/adaptive/contact');
+  assert.match(adaptive.headers()['cache-control'], /no-store/);
+  const original = await page.locator('[name="_form_token"]').inputValue();
+  const trap = await page.locator('.c-form-hp input').getAttribute('name');
+  await page.reload();
+  assert.notEqual(await page.locator('[name="_form_token"]').inputValue(), original);
+  assert.notEqual(await page.locator('.c-form-hp input').getAttribute('name'), trap);
+  await page.locator('[name="fields[message]"]').fill('A normal question');
+  await Promise.all([page.waitForURL(/-sent$/), page.locator('form.c-form button').click()]);
+  await page.waitForLoadState('load');
+  assert.deepEqual(requests, []);
+  await page.goto(origin + '/adaptive/contact');
+  await page.locator('[name="fields[message]"]').fill('Suspicious offer');
+  await page.locator('form.c-form button').click();
+  await page.waitForFunction(() => window.captchaMocks?.turnstile.length === 1);
+  assert.deepEqual(requests, ['challenges.cloudflare.com']);
+  assert.deepEqual(await page.evaluate(() => window.violations), []);
+  await page.goto(origin + '/cms/pages/contact');
   failProvider = true;
   await page.reload();
   await page.waitForFunction(() => [...document.querySelectorAll('[data-captcha-status]')].every((status) => /unavailable/.test(status.textContent)));

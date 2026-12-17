@@ -217,8 +217,10 @@ final class UpdateService
 
     private function config(): array
     {
-        $repositoryUrl = rtrim((string) comet_config('updates.repository_url', 'https://github.com/CometCMS/CometCMS'), '/');
-        $apiUrl = (string) comet_config('updates.releases_api_url', '');
+        $repositoryUrl = $this->canonicalRepositoryUrl(
+            rtrim((string) comet_config('updates.repository_url', 'https://github.com/CometCMS/CometCMS'), '/')
+        );
+        $apiUrl = $this->canonicalReleasesApiUrl((string) comet_config('updates.releases_api_url', ''));
         $fallbackRepositoryUrls = $this->fallbackRepositoryUrls();
 
         $releaseSources = [];
@@ -266,9 +268,33 @@ final class UpdateService
         }
 
         return array_values(array_unique(array_filter(array_map(
-            static fn(mixed $url): string => rtrim(trim((string) $url), '/'),
+            fn(mixed $url): string => $this->canonicalRepositoryUrl(rtrim(trim((string) $url), '/')),
             $urls
         ))));
+    }
+
+    private function canonicalRepositoryUrl(string $repositoryUrl): string
+    {
+        $host = strtolower((string) parse_url($repositoryUrl, PHP_URL_HOST));
+        $path = strtolower(trim((string) parse_url($repositoryUrl, PHP_URL_PATH), '/'));
+
+        if ($host === 'github.com' && preg_match('~^getcometcms/cometcms(?:\.git)?$~', $path) === 1) {
+            return 'https://github.com/CometCMS/CometCMS';
+        }
+
+        return $repositoryUrl;
+    }
+
+    private function canonicalReleasesApiUrl(string $apiUrl): string
+    {
+        $host = strtolower((string) parse_url($apiUrl, PHP_URL_HOST));
+        $path = strtolower(trim((string) parse_url($apiUrl, PHP_URL_PATH), '/'));
+
+        if ($host === 'api.github.com' && $path === 'repos/getcometcms/cometcms/releases/latest') {
+            return 'https://api.github.com/repos/CometCMS/CometCMS/releases/latest';
+        }
+
+        return $apiUrl;
     }
 
     private function uniqueReleaseSources(array $sources): array

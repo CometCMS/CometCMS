@@ -35,6 +35,16 @@ export const layoutWidthOptions = [
   },
 ];
 
+// Shared by the entry form and the content type preview.
+export function fieldLayoutClass(field) {
+  switch (field.layout?.width) {
+    case "1/3": return "md:col-span-4";
+    case "1/2": return "md:col-span-6";
+    case "2/3": return "md:col-span-8";
+    default: return "md:col-span-12";
+  }
+}
+
 export function normalizeLayoutWidth(width) {
   const value = String(width ?? "full");
   return layoutWidthOptions.some((option) => option.value === value)
@@ -50,6 +60,7 @@ export function normalizeExternalLayout(field) {
 
   const width = normalizeLayoutWidth(field.layout.width);
   const layout = { ...field.layout };
+  if (typeof layout.heading === "string" && !layout.heading.trim()) delete layout.heading;
 
   if (width === "full") {
     delete layout.width;

@@ -79,6 +79,11 @@
               </video>
             </section>
 
+            <section class="mt-6">
+              <h3 class="text-sm font-semibold text-slate-900">{{ t("site.builder.guide.layoutTitle") }}</h3>
+              <p class="mt-1 text-sm text-slate-500">{{ t("site.builder.guide.layoutBody") }}</p>
+            </section>
+
             <div class="mt-6 grid gap-6 md:grid-cols-2">
               <section>
                 <h3 class="text-sm font-semibold text-slate-900">{{ t("site.builder.guide.structure") }}</h3>

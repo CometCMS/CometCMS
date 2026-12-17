@@ -1,5 +1,10 @@
 <template>
-  <div class="space-y-5 p-3">
+  <div v-if="builder.flexible.value" class="space-y-2 p-3">
+    <p class="text-xs text-slate-500">{{ t('site.page.flexibleHint') }}</p>
+    <PaletteItem v-for="component in builder.components.value.filter(builder.canInsertComponent)" :key="component.id" wide :icon="componentIcon(component)" :label="component.name" @add="addComponent(component)" @drag="startComponent($event, component)" @dragend="end" />
+    <p v-if="!builder.components.value.some(builder.canInsertComponent)" class="text-xs text-slate-500">{{ t('site.frame.noComponents') }}</p>
+  </div>
+  <div v-else class="space-y-5 p-3">
     <div class="sticky top-0 z-10 -mx-3 bg-white px-3 pb-2">
       <label class="sr-only" :for="searchId">{{ t("site.builder.searchPalette") }}</label>
       <input

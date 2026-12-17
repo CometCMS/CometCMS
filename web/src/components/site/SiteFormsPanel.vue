@@ -18,6 +18,8 @@
       </ul>
     </section>
 
+    <FormSpamFolder v-if="auth.user?.role === 'admin' && auth.can('site.manage')" />
+
     <section v-for="(provider, key) in settings.providers" :key="key" class="card space-y-4 p-6" :aria-labelledby="`captcha-${key}-title`">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 :id="`captcha-${key}-title`" class="card-title">{{ providerName(key) }}</h2>
@@ -68,6 +70,7 @@
 </template>
 
 <script setup>
+import FormSpamFolder from './FormSpamFolder.vue';
 import { computed } from 'vue';
 import { useSiteStore } from '../../stores/site.js';
 import { useAuthStore } from '../../stores/auth.js';

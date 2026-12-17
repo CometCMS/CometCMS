@@ -94,6 +94,12 @@ abstract class BaseController
         return $this->permissions->allows($user, $action, $context);
     }
 
+    protected function itemFilter(array $user, string $action, array $context): ?\Closure
+    {
+        $context['workspace'] = WorkspaceContext::active()->slug();
+        return $this->permissions->itemFilter($user, $action, $context);
+    }
+
     protected function requirePermission(string $action, array $context = []): array
     {
         $user = $this->requireUser();
@@ -197,7 +203,7 @@ abstract class BaseController
             foreach ((new ContentTypeRepository())->all() as $type) {
                 $name = (string) ($type['name'] ?? '');
                 if ($name === '') continue;
-                if ($this->permissions->allows($user, 'content.read', [
+                if ($this->can($user, 'content.read', [
                     'type' => 'content',
                     'collection' => $name,
                     'principal' => $user,
@@ -206,6 +212,7 @@ abstract class BaseController
                         'name' => $name,
                         'label' => $type['label'] ?? $name,
                         'icon' => $type['icon'] ?? null,
+                        'allow_submissions' => !empty($type['allow_submissions']),
                     ];
                 }
             }

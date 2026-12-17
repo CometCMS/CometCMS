@@ -18,6 +18,26 @@ describe('template wireframes', () => {
     expect((await templatePreview(tree))[0].children[0].children[1].children.at(-1).kind).toBe('image')
   })
 
+  it('inherits desktop spans from smaller devices and keeps stacked columns full width', async () => {
+    const [row] = await templatePreview([node('row', {}, [
+      node('column', { span: { mobile: 12, tablet: 8, desktop: 0 } }),
+      node('column', { span: { mobile: 4, tablet: 0, desktop: 0 } }),
+      node('column'),
+    ])])
+    expect(row.children.map((column) => column.span)).toEqual([8, 4, 12])
+  })
+
+  it('shows the blocks placed in each component area alongside empty page slots', async () => {
+    const area = node('component_area', {}, [], { id: 'intro' })
+    const loadComponent = async () => ({ nodes: [node('column', {}, [area])] })
+    const preview = await templatePreview([
+      node('component', { component: 'hero' }, [node('area_content', { area: 'intro' }, [node('heading'), node('button')])]),
+      node('page_content'),
+    ], { loadComponent })
+    expect(preview[0].children.map((child) => child.kind)).toEqual(['heading', 'button'])
+    expect(preview[1]).toMatchObject({ kind: 'page_content', children: [] })
+  })
+
   it('uses field displays, schema types, and heading tags for dynamic content', async () => {
     const preview = await templatePreview([
       node('field', { source: { source: 'current', path: ['photo'] } }),

@@ -8,6 +8,8 @@ use CometCMS\Core\RateLimiter;
 use CometCMS\Core\ValidationException;
 use CometCMS\Site\FormRepository;
 use CometCMS\Site\FormSubmission;
+use CometCMS\Site\FormToken;
+use CometCMS\Site\FormSpamFolder;
 use CometCMS\Site\LayoutSchema;
 use CometCMS\Site\SiteRepository;
 
@@ -173,7 +175,8 @@ echo (new \CometCMS\Site\FormRepository(new \CometCMS\Site\SiteRepository()))->a
 PHP]));
     $port = 22080 + random_int(0, 2000);
     $server = comet_test_start_php_server('127.0.0.1', $port, $root . '/router.php');
-    $post = static function (string $path, array $body, string $accept = 'text/html') use ($port): array {
+    $post = static function (string $path, array $body, string $accept = 'text/html') use ($port, $root, $formId): array {
+        $body['_form_token'] = trim(comet_test_run_php(['-r', 'require ' . var_export($root . '/app/bootstrap.php', true) . '; echo (new \CometCMS\Site\FormToken(\CometCMS\Workspaces\WorkspaceContext::active()))->issue(' . var_export($formId, true) . ');']));
         $response = file_get_contents('http://127.0.0.1:' . $port . $path, false, stream_context_create(['http' => [
             'ignore_errors' => true,
             'follow_location' => 0,
@@ -324,7 +327,8 @@ test('multipart form uploads are private, validated, isolated and rolled back on
     $bootstrap = 'require ' . var_export($root . '/app/bootstrap.php', true) . ';';
     $bootstrap .= '\\CometCMS\\Workspaces\\WorkspaceContext::setActive("form-uploads"); (new \\CometCMS\\Workspaces\\WorkspaceContext("form-uploads"))->ensure();';
     $formId = trim(comet_test_run_php(['-r', $bootstrap . <<<'PHP'
-(new \CometCMS\Content\ContentTypeRepository())->save(['name' => 'uploads', 'allow_submissions' => true, 'visibility' => 'private', 'fields' => [
+(new \CometCMS\Content\ContentTypeRepository())->save(['name' => 'uploads', 'allow_submissions' => true, 'visibility' => 'private',
+    'submission_settings' => ['spam' => ['domains' => 'blocked.test']], 'fields' => [
     'email' => ['type' => 'text', 'required' => true],
     'attachment' => ['type' => 'media', 'required' => true],
     'extras' => ['type' => 'media', 'multiple' => true],
@@ -333,7 +337,8 @@ echo (new \CometCMS\Site\FormRepository(new \CometCMS\Site\SiteRepository()))->a
 PHP]));
     $port = 24080 + random_int(0, 2000);
     $server = comet_test_start_php_server('127.0.0.1', $port, $root . '/router.php');
-    $post = static function (array $fields, array $files = []) use ($port, $formId): array {
+    $post = static function (array $fields, array $files = []) use ($port, $formId, $bootstrap): array {
+        $fields['_form_token'] = trim(comet_test_run_php(['-r', $bootstrap . 'echo (new \CometCMS\Site\FormToken(\CometCMS\Workspaces\WorkspaceContext::active()))->issue(' . var_export($formId, true) . ');']));
         $boundary = 'comet-' . bin2hex(random_bytes(12));
         $body = '';
         foreach ($fields as $key => $value) {
@@ -412,12 +417,23 @@ PHP]), true);
         [$status, $result] = $post($valid, [['fields[attachment]', 'boundary.txt', $boundaryText]]);
         assert_same(200, $status, 'Upload at the size limit: ' . json_encode($result));
         assert_same(4, count($state()['files']));
+        [$status] = $post(['fields[email]' => 'spam@blocked.test'], [$file]);
+        assert_same(200, $status);
+        assert_same(4, count($state()['files']), 'Quarantined attachments must stay outside the media library.');
+        assert_same(2, count($state()['entries']));
+        comet_test_run_php(['-r', $bootstrap . <<<'PHP'
+$folder = new \CometCMS\Site\FormSpamFolder(new \CometCMS\Site\SiteRepository());
+$folder->moderate('restore', $folder->review()['items'][0]['id'], ['id' => 'admin']);
+PHP]);
+        assert_same(5, count($state()['files']));
+        assert_same(3, count($state()['entries']));
+        foreach ($state()['files'] as $item) assert_same('private', $item['visibility']);
         // Exhaust the same visitor/form limiter before sending another genuine upload.
         comet_test_run_php(['-r', $bootstrap . '$limiter = new \\CometCMS\\Core\\RateLimiter((new \\CometCMS\\Site\\SiteRepository())->workspace()->path("cache") . "/form-limits"); for ($i = 0; $i < 100; $i++) { $limiter->hit(' . var_export('form:' . $formId, true) . ', "127.0.0.1", 100, 600); }']);
         [$status, $result] = $post($valid, [$file]);
         assert_same(422, $status);
         assert_true(isset($result['error']['fields']['form']));
-        assert_same(4, count($state()['files']));
+        assert_same(5, count($state()['files']));
     } finally {
         comet_test_stop_process($server);
     }
@@ -451,4 +467,99 @@ test('required multiple media inputs render accessible labels and the configured
     } finally {
         $cometConfig['site'] = $original;
     }
+});
+
+test('sidebar submission ids exclude staff entries, deleted messages and message contents', function (): void {
+    $seed = <<<'PHP'
+(new \CometCMS\Content\ContentTypeRepository())->save(['name' => 'inquiries', 'allow_submissions' => true, 'fields' => ['message' => ['type' => 'text']]]);
+$content = \CometCMS\Content\ContentRepository::make();
+$content->save('inquiries', ['title' => 'Website request', 'message' => 'Personal details'], ['id' => null]);
+$content->save('inquiries', ['title' => 'Internal note'], ['id' => 'admin']);
+$deleted = $content->save('inquiries', ['title' => 'Removed'], ['id' => null]);
+$content->softDelete('inquiries', $deleted['id']);
+PHP;
+    [$status, $body] = comet_admin_request('admin', $seed, 'GET', '/admin/api/content/inquiries?submission_ids=1',
+        '(new \CometCMS\Controllers\Admin\ContentController(new \CometCMS\Core\Http()))->index("inquiries");');
+    assert_same(200, $status);
+    assert_same(1, count($body['data']));
+    assert_matches('/^[A-Za-z0-9_-]+$/', $body['data'][0]);
+});
+
+test('native spam tokens are form bound, expire, rotate traps and reject replays', function (): void {
+    [$site, , $form] = comet_form_test_setup();
+    $service = FormSubmission::make($site);
+    $tokens = new FormToken($site->workspace());
+    $token = $tokens->issue($form['id']);
+    $input = ['fields' => ['name' => 'Ada', 'email' => 'ada@example.com', 'consent' => '1']];
+    assert_null($tokens->age('another', $token));
+    assert_null($tokens->age($form['id'], $token . 'x'));
+    $body = (time() - 7201) . '.' . bin2hex(random_bytes(12));
+    assert_null($tokens->age($form['id'], $body . '.' . $tokens->hash('token:' . $form['id'] . ':' . $body)));
+    assert_same('error', $service->submit($form, $input, 'visitor')['status']);
+    $input['_form_token'] = $token;
+    $bot = $service->submit($form, $input + [FormToken::trap($token) => 'bot'], 'visitor');
+    assert_same(['status' => 'sent'], $bot);
+    assert_true(isset($service->submit($form, $input, 'visitor')['entry']));
+    assert_same('error', $service->submit($form, $input, 'visitor')['status']);
+    assert_same(1, count(ContentRepository::make()->all('inquiries')));
+});
+
+test('native spam reviews distributed duplicate messages, restores drafts and supports manual review', function (): void {
+    [$site, $forms, $form] = comet_form_test_setup();
+    $folder = new FormSpamFolder($site);
+    $form['status'] = 'published';
+    $submission = new FormSubmission($site, $forms, ContentRepository::make());
+    $fields = ['name' => 'Ada', 'email' => 'ada@example.com', 'consent' => '1', 'message' => 'A substantial submission about a particular service available today.'];
+    $input = ['fields' => $fields];
+    assert_true(isset($submission->submit($form, $input, 'one')['entry']));
+    $input['fields']['message'] = strtoupper($fields['message']);
+    assert_same(['status' => 'sent'], $submission->submit($form, $input, 'two'));
+    assert_same(1, count(ContentRepository::make()->all('inquiries')));
+    $row = $folder->review()['items'][0];
+    assert_same(50, $row['signals']['duplicate']);
+    $history = file_get_contents($site->workspace()->path('cache') . '/form-history.json');
+    assert_false(str_contains($history, 'ada@example.com'));
+    $folder->moderate('restore', $row['id'], ['id' => 'admin']);
+    assert_same(0, $folder->review()['total']);
+    $entries = ContentRepository::make()->all('inquiries');
+    assert_same(2, count($entries));
+    $draft = array_values(array_filter($entries, fn($entry) => $entry['status'] === 'draft'))[0];
+    $folder->moderate('mark', $draft['uid'], ['id' => 'admin'], 'inquiries');
+    assert_same(1, count(ContentRepository::make()->all('inquiries')));
+    $folder->moderate('restore', $folder->review()['items'][0]['id'], ['id' => 'admin']);
+    assert_same($draft['uid'], ContentRepository::make()->find('inquiries', $draft['id'])['uid']);
+    $form['spam']['domains'] = 'example.com';
+    $submission->submit($form, $input, 'three');
+    $row = $folder->review()['items'][0];
+    assert_same(100, $row['signals']['domain']);
+    $folder->moderate('delete', $row['id'], ['id' => 'admin']);
+    assert_same(0, $folder->review()['total']);
+    $form['spam']['discard'] = true;
+    $submission->submit($form, $input, 'four');
+    assert_same(0, $folder->review()['total']);
+    assert_same(1, $folder->review()['stats']['blocked']);
+});
+
+test('native spam respects proxy boundaries and prunes expired quarantine items', function (): void {
+    global $cometConfig;
+    $before = $cometConfig['site'];
+    try {
+        $server = ['REMOTE_ADDR' => '192.0.2.1', 'HTTP_X_FORWARDED_FOR' => '192.0.2.9, 192.0.2.2, 192.0.2.3'];
+        assert_same('192.0.2.1', FormSubmission::visitor($server));
+        $cometConfig['site']['forms']['trusted_proxies'] = ['192.0.2.1', '192.0.2.3'];
+        assert_same('192.0.2.2', FormSubmission::visitor($server));
+    } finally {
+        $cometConfig['site'] = $before;
+    }
+    [$site, , $form] = comet_form_test_setup();
+    $folder = new FormSpamFolder($site);
+    $folder->hold($form, ['name' => 'Test'], ['score' => 50, 'signals' => []]);
+    $store = new \CometCMS\Storage\JsonStore($site->workspace()->path('form-spam'));
+    $id = $folder->review()['items'][0]['id'];
+    $record = $store->read('items', $id);
+    $store->delete('items', $id);
+    $id = '00000000' . substr($id, 8);
+    $store->write(['id' => $id, 'expires' => time() - 1] + $record, 'items', $id);
+    assert_same(0, $folder->review()['total']);
+    assert_null($store->read('items', $id));
 });

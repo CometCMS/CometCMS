@@ -1,84 +1,73 @@
 <template>
-  <div ref="rootRef" class="template-switcher relative flex min-w-0 rounded-md" :class="{ 'is-active': active }" @focusout="onFocusout">
-    <button
-      type="button"
-      class="template-primary flex min-w-0 max-w-[16rem] items-center gap-1.5 rounded-l-md px-2.5 py-1 text-xs font-medium transition-colors"
-      :aria-pressed="active"
-      :aria-current="active ? 'page' : undefined"
-      :title="shownTitle"
-      :disabled="disabled"
-      @click="emit('navigate')"
-      @keydown.down.prevent="openMenu()"
-    >
-      <Icon icon="mdi:page-layout-header-footer" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span class="truncate">{{ shownName }}</span>
-    </button>
+  <div ref="rootRef" class="template-switcher relative flex min-w-0" @focusout="onFocusout">
     <button
       ref="triggerRef"
       type="button"
-      class="template-trigger flex items-center rounded-r-md px-1.5 py-1 transition-colors"
-      :title="t('site.templates.switch')"
-      :aria-label="t('site.templates.switch')"
-      :disabled="disabled"
-      aria-haspopup="menu"
-      :aria-expanded="open"
+      class="template-primary flex min-w-0 max-w-[14rem] items-center gap-1.5 rounded-md px-2 py-1 text-left transition-colors"
+      :title="shownTitle"
+      :disabled="disabled || !hasActions"
+      :aria-haspopup="hasActions ? 'menu' : undefined"
+      :aria-expanded="hasActions ? open : undefined"
       :aria-controls="open ? menuId : undefined"
       @click="open ? close() : openMenu()"
       @keydown.down.prevent="openMenu()"
+      @keydown.up.prevent="openMenu()"
       @keydown.esc.stop.prevent="close(true)"
     >
-      <Icon icon="mdi:chevron-down" class="h-4 w-4 shrink-0 opacity-70 transition-transform" :class="{ 'rotate-180': open }" aria-hidden="true" />
+      <!-- Phones have no room for the name next to the switch; the menu and the title say it. -->
+      <Icon icon="mdi:page-layout-header-footer" class="h-4 w-4 shrink-0 sm:hidden" aria-hidden="true" />
+      <span class="crumb-label max-sm:sr-only">
+        <small>{{ caption }}</small>
+        <strong>{{ shownName }}</strong>
+      </span>
+      <Icon v-if="hasActions" icon="mdi:chevron-down" class="h-4 w-4 shrink-0 opacity-70 transition-transform" :class="{ 'rotate-180': open }" aria-hidden="true" />
     </button>
 
     <div
       v-if="open"
       :id="menuId"
-      class="builder-switcher-menu absolute left-0 top-full z-50 mt-1 w-80 overflow-hidden rounded-lg border border-slate-200 bg-white text-sm text-slate-700 shadow-lg"
+      class="builder-switcher-menu absolute left-0 top-full z-50 mt-1 flex max-h-[calc(100dvh-5rem)] w-80 flex-col overflow-y-auto rounded-lg border border-slate-200 bg-white text-sm text-slate-700 shadow-lg"
       @keydown="onMenuKeydown"
     >
-      <div class="border-b border-slate-100 px-3 py-2">
-        <p class="font-semibold text-slate-900">{{ t("site.templates.shown", { name: shownName }) }}</p>
-        <p class="text-xs text-slate-500">{{ reason }}</p>
+      <div v-if="reason" class="border-b border-slate-100 px-4 py-3">
+        <p class="break-words font-semibold text-slate-900">{{ shownName }}</p>
+        <p class="mt-0.5 text-xs text-slate-500">{{ reason }}</p>
       </div>
-      <div ref="menuRef" role="menu" :aria-label="t('site.templates.title')" class="max-h-[60vh] overflow-y-auto py-1">
-        <p class="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{{ t("site.templates.editContentOf") }}</p>
+      <div ref="menuRef" role="menu" :aria-label="t('contentEdit.template')" class="max-h-[55vh] overflow-y-auto p-1.5">
+        <p class="px-2.5 pb-1 pt-2 text-[11px] font-semibold text-slate-500">{{ t(active ? 'site.templates.switch' : 'site.scope.layoutForPage') }}</p>
         <button
-          v-for="template in templates"
-          :key="template.id"
+          v-for="item in choices"
+          :key="item.id"
           type="button"
           role="menuitemradio"
           tabindex="-1"
-          :aria-checked="shown?.id === template.id"
+          :aria-checked="selected === item.id"
+          :class="{ 'bg-theme-50 font-semibold text-theme-700': selected === item.id }"
           class="menu-row"
-          @click="choose(() => emit('open', template.id))"
+          @click="select(item)"
         >
-          <Icon icon="mdi:page-layout-header-footer" class="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-          <span class="min-w-0 flex-1">
-            <span class="flex items-center gap-1.5">
-              <span class="truncate" :class="{ 'font-medium text-theme-700': shown?.id === template.id }">{{ templateName(t, template) }}</span>
-              <span
-                v-if="shown?.live === template.id"
-                class="shrink-0 rounded bg-emerald-50 px-1.5 py-px text-[10px] font-medium text-emerald-700"
-                :title="t('site.templates.liveHint')"
-              >{{ t("site.templates.liveTag") }}</span>
-            </span>
-          </span>
-          <Icon v-if="shown?.id === template.id" icon="mdi:check" class="h-4 w-4 shrink-0 text-theme-600" aria-hidden="true" />
+          <Icon :icon="item.id ? 'mdi:page-layout-header-footer' : 'mdi:auto-fix'" class="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+          <span class="min-w-0 flex-1 break-words">{{ item.label }}</span>
+          <span v-if="active && usage?.[item.id]" class="shrink-0 text-[11px] font-normal text-slate-500">{{ usageCount(t, usage[item.id].count) }}</span>
+          <Icon v-if="selected === item.id" icon="mdi:check" class="h-4 w-4 shrink-0" aria-hidden="true" />
         </button>
-        <button type="button" role="menuitem" tabindex="-1" class="menu-row" @click="choose(() => emit('new'))">
-          <Icon icon="mdi:plus" class="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-          <span class="min-w-0 flex-1 truncate">{{ t("site.templates.newFromShown", { name: shownName }) }}</span>
-        </button>
-
-        <router-link
-          :to="{ path: '/page-builder/templates', query: { type, variant, template: shown?.id ?? 'default' } }"
-          role="menuitem"
-          tabindex="-1"
-          class="menu-row mt-1 border-t border-slate-100"
-        >
-          <Icon icon="mdi:pencil-outline" class="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-          <span class="min-w-0 flex-1 truncate">{{ t("site.templates.editTemplates") }}</span>
-        </router-link>
+        <template v-if="active">
+          <button type="button" role="menuitem" tabindex="-1" class="menu-row mt-1" @click="choose(() => emit('new'))">
+            <Icon icon="mdi:plus" class="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span class="truncate">{{ t("site.templates.newFromShown", { name: shownName }) }}</span>
+          </button>
+          <router-link :to="{ path: '/page-builder/templates', query: { type } }" role="menuitem" tabindex="-1" class="menu-row">
+            <Icon icon="mdi:view-grid-outline" class="h-4 w-4 shrink-0" aria-hidden="true" />
+            {{ t("site.templates.editTemplates") }}
+          </router-link>
+        </template>
+      </div>
+      <div v-if="pending" class="border-t border-slate-200 bg-slate-50 p-3" @keydown.stop @keydown.esc.prevent="cancelChoice">
+        <p :id="menuId + '-hint'" class="break-words text-xs leading-relaxed text-slate-600">{{ t('site.page.switchHint', { name: pending.label }) }}</p>
+        <div class="mt-2 flex justify-end gap-2">
+          <button type="button" class="btn-secondary btn-sm" @click="cancelChoice">{{ t('common.cancel') }}</button>
+          <button ref="applyRef" type="button" class="btn-primary btn-sm" :aria-describedby="menuId + '-hint'" @click="applyChoice">{{ t('site.scope.saveAndContinue') }}</button>
+        </div>
       </div>
     </div>
   </div>
@@ -87,18 +76,14 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from "vue";
 import { Icon } from "@iconify/vue";
-import { reasonLabel, templateName } from "../../../composables/templates.js";
+import { reasonLabel, templateName, usageCount } from "../../../composables/templates.js";
 import { useI18n } from "../../../i18n/index.js";
 
-/**
- * The template side of the builder's scope switch: names the template around
- * the canvas and edits it (`navigate`), while its menu opens another
- * template's content (the one the entry uses is tagged "Using") or starts a
- * new template as a copy.
- */
+// Layout mode opens a design. Page mode assigns a layout only after explicit confirmation.
 const props = defineProps({
-  /** The canvas edits this template (not only the entry). */
+  /** The canvas edits this layout, rather than a page inside it. */
   active: { type: Boolean, default: false },
+  assigned: { type: String, default: "" },
   disabled: { type: Boolean, default: false },
   /**
    * The template the preview showed: `{ id, name, header, footer,
@@ -108,12 +93,12 @@ const props = defineProps({
   /** The page kind's templates (draft), in order. */
   templates: { type: Array, default: () => [] },
   type: { type: String, required: true },
-  variant: { type: String, required: true },
+  /** Who uses each layout as saved, by layout id. */
+  usage: { type: Object, default: null },
   /** The content type's schema, to name fields in conditions. */
   schema: { type: Object, default: null },
-  components: { type: Array, default: () => [] },
 });
-const emit = defineEmits(["navigate", "open", "new"]);
+const emit = defineEmits(["open", "new", "assign"]);
 
 const { t } = useI18n();
 const rootRef = ref(null);
@@ -122,9 +107,41 @@ const menuRef = ref(null);
 const open = ref(false);
 const menuId = `template-menu-${useId()}`;
 
+const pending = ref(null);
+const applyRef = ref(null);
+const hasActions = computed(() => props.active || props.templates.length > 1);
+/** While a layout is edited, how many pages that changes; on a page, whether its layout was picked. */
+const caption = computed(() => {
+  if (!props.active) return t(!props.assigned && props.templates.length > 1 ? "site.scope.autoLayout" : "contentEdit.template");
+  const used = props.usage?.[props.shown?.id];
+  return used ? usageCount(t, used.count) : t("contentEdit.template");
+});
+const choices = computed(() => [
+  ...(props.active ? [] : [{ id: "", label: t("contentEdit.templateAutomatic") }]),
+  ...props.templates.map(item => ({ id: item.id, label: templateName(t, item) })),
+]);
+const selected = computed(() => pending.value?.id ?? (props.active ? props.shown?.id : props.assigned));
 const shownName = computed(() => props.shown ? templateName(t, props.shown) : t("site.templates.defaultName"));
-const reason = computed(() => props.shown ? reasonLabel(t, props.shown.reason, props.shown, props.schema) : "");
+const reason = computed(() => props.shown?.reason ? reasonLabel(t, props.shown.reason, props.shown, props.schema) : "");
 const shownTitle = computed(() => [t("site.templates.shown", { name: shownName.value }), reason.value].filter(Boolean).join(" · "));
+
+async function select(item) {
+  if (props.active) return item.id === props.shown?.id ? close(true) : choose(() => emit("open", item.id));
+  if (item.id === props.assigned) return close(true);
+  pending.value = item;
+  await nextTick();
+  applyRef.value?.focus();
+}
+
+function applyChoice() {
+  const id = pending.value.id;
+  choose(() => emit("assign", id));
+}
+
+function cancelChoice() {
+  pending.value = null;
+  nextTick(() => menuRef.value?.querySelector('[aria-checked="true"]')?.focus());
+}
 
 function choose(action) {
   close(true);
@@ -144,6 +161,7 @@ async function openMenu() {
 
 function close(restoreFocus = false) {
   open.value = false;
+  pending.value = null;
   if (restoreFocus) triggerRef.value?.focus();
 }
 
@@ -179,43 +197,20 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePoint
 </script>
 
 <style scoped>
-/* Shared styling with the entry breadcrumb. */
-.template-switcher {
-  color: rgb(var(--builder-toolbar-text) / 0.8);
-}
-.template-switcher.is-active {
-  background: var(--builder-toolbar-selected);
-  color: var(--builder-toolbar-selected-text);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
-}
-.template-primary,
-.template-trigger {
-  color: inherit;
-  background: transparent;
-}
-.template-trigger {
-  border-left: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+.template-primary {
+  color: rgb(var(--builder-toolbar-text, var(--color-slate-900)));
 }
 .template-primary:hover:not(:disabled),
-.template-trigger:hover:not(:disabled),
-.template-trigger[aria-expanded="true"] {
-  background: var(--builder-toolbar-hover);
-}
-.is-active .template-primary:hover:not(:disabled),
-.is-active .template-trigger:hover:not(:disabled),
-.is-active .template-trigger[aria-expanded="true"] {
-  background: rgb(0 0 0 / 0.06);
-}
-.template-primary:disabled,
-.template-trigger:disabled {
-  opacity: 0.5;
+.template-primary[aria-expanded="true"] {
+  background: var(--builder-toolbar-hover, rgb(var(--color-slate-100)));
 }
 .menu-row {
   display: flex;
   width: 100%;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.375rem 0.75rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.5rem;
   text-align: left;
 }
 .menu-row:hover,

@@ -1,7 +1,6 @@
 <template>
   <section class="card space-y-4 p-6" :aria-busy="busy">
     <div>
-      <h2 class="card-title">{{ t("site.extensions.title") }}</h2>
       <p class="card-description">{{ t("site.extensions.description") }}</p>
     </div>
     <div v-if="error" role="alert" class="space-y-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">

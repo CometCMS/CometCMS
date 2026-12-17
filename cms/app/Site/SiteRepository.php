@@ -148,11 +148,31 @@ final class SiteRepository
         if ($settings['homepage']['type'] === '' && in_array($previous['homepage']['type'] ?? '', $hidden, true)) {
             $stored['homepage'] = $previous['homepage'];
         }
+        // Imports and programmatic settings writes retain their original schemas.
+        foreach (($input['initialize_page_bodies'] ?? false) === true ? $settings['routes'] : [] as $name => $route) {
+            if (empty($route['enabled']) || !empty($previous['routes'][$name]['enabled'])) continue;
+            if (!$this->layoutCustomized($name, 'detail')) $this->pageBodyField($name);
+        }
         $this->store->write($stored, 'settings');
         $this->settingsCache = $settings;
         $this->clearCache();
 
         return $settings;
+    }
+
+    /** Reuse one stable body key across layouts, without taking over a custom field. */
+    private function pageBodyField(string $type): string
+    {
+        $schema = $this->types->find($type);
+        foreach ($schema['fields'] as $key => $field) {
+            if ($field['type'] === 'page') return (string) $key;
+        }
+        $key = 'page_body';
+        for ($i = 2; isset($schema['fields'][$key]); $i++) $key = 'page_body_' . $i;
+        $schema['fields'][$key] = ['type' => 'page', 'label' => 'Page content', 'page_body' => true];
+        $this->types->save($schema);
+        $this->typesCache = null;
+        return $key;
     }
 
     /** Whether normalized settings publish anything: a homepage or frontend pages. */
@@ -502,7 +522,8 @@ final class SiteRepository
      * a header, its own content area (stored under its id, see layout()) and
      * a footer, and says when it applies. The first one whose conditions
      * match an entry is used. The last one is the default: it has no
-     * conditions and always applies.
+     * conditions and always applies. List pages have no entry to choose by,
+     * so they have only the default, like the site's region pages.
      *
      * @return list<array{id: string, name: string, conditions: list<array{field: string, op: string, value: mixed}>, header: string, footer: string}>
      */
@@ -601,6 +622,7 @@ final class SiteRepository
     {
         $schema = $this->requireType($type);
         $this->assertVariant($schema, $variant);
+        if ($variant !== 'detail') throw new ValidationException(['name' => 'List pages have one layout.']);
         $name = mb_substr(trim(is_string($name) ? $name : ''), 0, 120);
         if ($name === '') throw new ValidationException(['name' => 'Name the template.']);
 
@@ -611,7 +633,7 @@ final class SiteRepository
             if ($source === null) throw new ValidationException(['from' => 'Unknown template.']);
             $taken = array_column($list, 'id');
             $id = self::componentId($name, fn(string $id): bool => $id === self::DEFAULT_TEMPLATE || in_array($id, $taken, true) || $this->themeStore->read('content', $type, $variant, $id) !== null);
-            $template = array_intersect_key($parts, array_flip([...LayoutSchema::REGIONS, 'conditions'])) + [
+            $template = array_intersect_key($parts, array_flip([...LayoutSchema::REGIONS, 'conditions', 'manual'])) + [
                 'conditions' => $from !== '' ? $source['conditions'] : [],
                 'header' => $source['header'],
                 'footer' => $source['footer'],
@@ -619,7 +641,13 @@ final class SiteRepository
             $list = $this->normalizeTemplates($schema, $variant, [...array_slice($list, 0, -1), ['id' => $id, 'name' => $name] + $template, $list[array_key_last($list)]], true);
 
             $content = $this->themeStore->read('content', $type, $variant, $source['id']);
-            if (($content['format_version'] ?? null) === LayoutSchema::FORMAT_VERSION) {
+            if (!empty($parts['manual'])) {
+                $nodes = $this->layout($type, $variant, $source['id']);
+                if (!LayoutSchema::pagePlaces($nodes)) {
+                    $nodes[] = LayoutSchema::node(LayoutSchema::PAGE_CONTENT, ['field' => $this->pageBodyField($type), 'content_mode' => 'starter']);
+                }
+                $this->themeStore->write(['format_version' => LayoutSchema::FORMAT_VERSION, 'nodes' => $nodes], 'content', $type, $variant, $id);
+            } elseif (($content['format_version'] ?? null) === LayoutSchema::FORMAT_VERSION) {
                 $this->themeStore->write(['format_version' => LayoutSchema::FORMAT_VERSION, 'nodes' => $content['nodes'] ?? []], 'content', $type, $variant, $id);
             }
             $this->writeTemplates($type, $variant, $list);
@@ -645,6 +673,7 @@ final class SiteRepository
         }
         foreach ($templates as $template) {
             if ($template['id'] === self::DEFAULT_TEMPLATE) return ['template' => $template, 'reason' => 'default'];
+            if (!empty($template['manual'])) continue;
             if ($template['conditions'] === []) return ['template' => $template, 'reason' => 'first'];
             if ($entry !== null && self::matchesConditions($template['conditions'], $entry)) return ['template' => $template, 'reason' => 'conditions'];
         }
@@ -731,6 +760,10 @@ final class SiteRepository
                 continue;
             }
             $seen[$id] = true;
+            if ($id !== self::DEFAULT_TEMPLATE && $variant !== 'detail') {
+                $fail('List pages have one layout.');
+                continue;
+            }
             $name = mb_substr(trim(is_string($template['name'] ?? null) ? $template['name'] : ''), 0, 120);
             if ($name === '' && $id !== self::DEFAULT_TEMPLATE) {
                 $fail('Name the template.');
@@ -749,13 +782,14 @@ final class SiteRepository
             $normalized = [
                 'id' => $id,
                 'name' => $name,
-                'conditions' => $this->normalizeConditions($schema, $variant, $template['conditions'] ?? [], $strict, $id === self::DEFAULT_TEMPLATE),
+                'conditions' => $this->normalizeConditions($schema, $template['conditions'] ?? [], $strict, $id === self::DEFAULT_TEMPLATE),
                 'header' => $parts['header'],
                 'footer' => $parts['footer'],
             ];
             if ($id === self::DEFAULT_TEMPLATE) {
                 $default = self::defaultTemplate($normalized);
             } else {
+                if (($template['manual'] ?? false) === true) $normalized['manual'] = true;
                 $others[] = $normalized;
             }
         }
@@ -763,7 +797,7 @@ final class SiteRepository
         return [...$others, $default ?? self::defaultTemplate()];
     }
 
-    private function normalizeConditions(array $schema, string $variant, mixed $conditions, bool $strict, bool $default): array
+    private function normalizeConditions(array $schema, mixed $conditions, bool $strict, bool $default): array
     {
         if ($conditions === [] || $conditions === null) return [];
         $fail = static function (string $message) use ($strict): array {
@@ -771,7 +805,6 @@ final class SiteRepository
             return [];
         };
         if ($default) return $fail('The default template applies to everything; it has no conditions.');
-        if ($variant !== 'detail') return $fail('List pages have no entry, so their templates have no conditions.');
         if (!is_array($conditions) || !array_is_list($conditions) || count($conditions) > self::MAX_CONDITIONS) return $fail('Invalid conditions.');
 
         $result = [];

@@ -26,26 +26,43 @@ final class PermissionService
 
     public function allows(array $principal, string $action, array $context = []): bool
     {
-        $fields = $this->changedFields($context);
-        $allow = false;
+        return $this->decision($this->grants($principal), $action, $context)['allowed'];
+    }
 
-        foreach ($this->grants($principal) as $grant) {
+    /** Evaluate normalized grants for both enforcement and the role editor's simulator. */
+    public function decision(array $grants, string $action, array $context): array
+    {
+        $fields = $this->changedFields($context);
+        $source = null;
+        foreach ($grants as $index => $grant) {
             if (!$this->grantApplies($grant, $action, $context, $fields)) {
                 continue;
             }
 
             if (($grant['effect'] ?? 'allow') === 'deny') {
-                return false;
+                return ['allowed' => false, 'rule' => $index, 'action' => $action];
             }
-
-            $allow = true;
+            $source ??= $index;
         }
 
-        if (!$allow && isset(self::IMPLIED_BY[$action])) {
-            return $this->allows($principal, self::IMPLIED_BY[$action], $context);
+        if ($source === null && isset(self::IMPLIED_BY[$action])) {
+            return $this->decision($grants, self::IMPLIED_BY[$action], $context);
         }
 
-        return $allow;
+        return ['allowed' => $source !== null, 'rule' => $source, 'action' => $action];
+    }
+
+    /** Check individual list items against one snapshot, including narrower denials. */
+    public function itemFilter(array $user, string $action, array $context): ?\Closure
+    {
+        $grants = $this->grants($user);
+        $context['principal'] = $user;
+        if (!in_array('deny', array_column($grants, 'effect'), true)
+            && $this->decision($grants, $action, $context)['allowed']) {
+            return null;
+        }
+
+        return fn(array $item): bool => $this->decision($grants, $action, $item + $context)['allowed'];
     }
 
     /** Whether any allow grant names $action, regardless of the resources it is limited to. */

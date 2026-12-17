@@ -50,7 +50,7 @@
         </div>
       </section>
 
-      <BuilderGroup v-model:open="expanded.presets" icon="mdi:view-dashboard-outline" :title="t('site.theme.presets')" content-class="mt-2 space-y-3">
+      <BuilderGroup id="design-presets" v-model:open="expanded.presets" class="scroll-mt-24" icon="mdi:view-dashboard-outline" :title="t('site.theme.presets')" content-class="mt-2 space-y-3">
         <div v-for="group in themeGroups" :key="group.key" class="space-y-2">
           <h4 class="px-1 text-xs font-semibold text-slate-700">{{ t(`site.theme.group.${group.key}`) }}</h4>
           <div class="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2">
@@ -86,7 +86,7 @@
         </div>
       </BuilderGroup>
 
-      <BuilderGroup v-model:open="expanded.colors" icon="mdi:palette-outline" :title="t('site.theme.colors')" content-class="mt-2 space-y-4 px-1">
+      <BuilderGroup id="design-colors" v-model:open="expanded.colors" class="scroll-mt-24" icon="mdi:palette-outline" :title="t('site.theme.colors')" content-class="mt-2 space-y-4 px-1">
         <SegmentedControl
           v-model="theme.mode"
           :options="['light', 'dark', 'auto'].map((mode) => ({ value: mode, label: t(`site.theme.mode.${mode}`) }))"
@@ -147,7 +147,7 @@
         </div>
       </BuilderGroup>
 
-      <BuilderGroup v-model:open="expanded.typography" icon="mdi:format-font" :title="t('site.theme.typography')" content-class="mt-2 space-y-4 px-1">
+      <BuilderGroup id="design-typography" v-model:open="expanded.typography" class="scroll-mt-24" icon="mdi:format-font" :title="t('site.theme.typography')" content-class="mt-2 space-y-4 px-1">
         <button type="button" class="btn-secondary btn-sm w-full" @click="fontManagerOpen = true"><Icon icon="mdi:format-font" class="h-4 w-4" />{{ t('site.fonts.manage') }}</button>
         <FontManager v-model="fontManagerOpen" :draft-nodes="draftNodes" />
         <div>
@@ -158,23 +158,23 @@
         <RangeRow v-model="theme.line_height" :label="t('site.theme.lineHeight')" :min="1.1" :max="2.2" :step="0.05" />
       </BuilderGroup>
 
-      <BuilderGroup v-if="theme.links" v-model:open="expanded.links" icon="mdi:link-variant" :title="t('site.theme.links')" content-class="mt-2 px-1">
+      <BuilderGroup v-if="theme.links" id="design-links" v-model:open="expanded.links" class="scroll-mt-24" icon="mdi:link-variant" :title="t('site.theme.links')" content-class="mt-2 px-1">
         <ThemeLinkSettings :links="theme.links" :colors="themeColors" :hover-ms="theme.motion?.hover ?? 200" />
       </BuilderGroup>
 
-      <BuilderGroup v-if="theme.buttons" v-model:open="expanded.buttons" icon="mdi:gesture-tap-button" :title="t('site.theme.buttons')" content-class="mt-2 px-1">
+      <BuilderGroup v-if="theme.buttons" id="design-buttons" v-model:open="expanded.buttons" class="scroll-mt-24" icon="mdi:gesture-tap-button" :title="t('site.theme.buttons')" content-class="mt-2 px-1">
         <ThemeButtonSettings :theme="theme" :colors="themeColors" />
       </BuilderGroup>
 
-      <BuilderGroup v-if="theme.fields" v-model:open="expanded.fields" icon="mdi:form-textbox" :title="t('site.theme.fields')" content-class="mt-2 px-1">
+      <BuilderGroup v-if="theme.fields" id="design-fields" v-model:open="expanded.fields" class="scroll-mt-24" icon="mdi:form-textbox" :title="t('site.theme.fields')" content-class="mt-2 px-1">
         <ThemeFieldSettings :theme="theme" :colors="themeColors" />
       </BuilderGroup>
 
-      <BuilderGroup v-model:open="expanded.headings" icon="mdi:format-header-pound" :title="t('site.theme.headings')" content-class="mt-2 px-1">
+      <BuilderGroup id="design-headings" v-model:open="expanded.headings" class="scroll-mt-24" icon="mdi:format-header-pound" :title="t('site.theme.headings')" content-class="mt-2 px-1">
         <ThemeHeadingsSettings />
       </BuilderGroup>
 
-      <BuilderGroup v-model:open="expanded.layout" icon="mdi:view-quilt-outline" :title="t('site.theme.layout')" content-class="mt-2 space-y-4 px-1">
+      <BuilderGroup id="design-layout" v-model:open="expanded.layout" class="scroll-mt-24" icon="mdi:view-quilt-outline" :title="t('site.theme.layout')" content-class="mt-2 space-y-4 px-1">
         <RangeRow v-model="theme.container_width" :label="t('site.theme.containerWidth')" :min="720" :max="1920" :step="20" unit="px" />
         <RangeRow v-model="theme.narrow_width" :label="t('site.theme.narrowWidth')" :min="480" :max="1200" :step="20" unit="px" />
         <div class="flex items-center justify-between gap-2">
@@ -205,7 +205,7 @@
         </div>
       </BuilderGroup>
 
-      <BuilderGroup v-model:open="expanded.spacing" icon="mdi:arrow-expand-horizontal" :title="t('site.theme.spacingScale')" content-class="mt-2 space-y-4 px-1">
+      <BuilderGroup id="design-spacing" v-model:open="expanded.spacing" class="scroll-mt-24" icon="mdi:arrow-expand-horizontal" :title="t('site.theme.spacingScale')" content-class="mt-2 space-y-4 px-1">
         <p class="text-xs text-slate-500">{{ t("site.theme.spacingScaleHint") }}</p>
         <SegmentedControl
           :model-value="spacingPreset"
@@ -223,7 +223,7 @@
         </div>
       </BuilderGroup>
 
-      <BuilderGroup v-model:open="expanded.corners" icon="mdi:rounded-corner" :title="t('site.theme.corners')" content-class="mt-2 space-y-4 px-1">
+      <BuilderGroup id="design-corners" v-model:open="expanded.corners" class="scroll-mt-24" icon="mdi:rounded-corner" :title="t('site.theme.corners')" content-class="mt-2 space-y-4 px-1">
         <p class="text-xs text-slate-500">{{ t("site.theme.cornersHint") }}</p>
         <div>
           <span class="form-label">{{ t("site.theme.defaultCorner") }}</span>
@@ -240,11 +240,11 @@
         </div>
       </BuilderGroup>
 
-      <BuilderGroup v-model:open="expanded.shadows" icon="mdi:box-shadow" :title="t('site.theme.shadows')" content-class="mt-2 space-y-4 px-1">
+      <BuilderGroup id="design-shadows" v-model:open="expanded.shadows" class="scroll-mt-24" icon="mdi:box-shadow" :title="t('site.theme.shadows')" content-class="mt-2 space-y-4 px-1">
         <ThemeShadowsSettings :theme="theme" :colors="themeColors" />
       </BuilderGroup>
 
-      <BuilderGroup v-model:open="expanded.motion" icon="mdi:animation-outline" :title="t('site.theme.motion')" content-class="mt-2 space-y-4 px-1">
+      <BuilderGroup id="design-motion" v-model:open="expanded.motion" class="scroll-mt-24" icon="mdi:animation-outline" :title="t('site.theme.motion')" content-class="mt-2 space-y-4 px-1">
         <ThemeMotionSettings :motion="theme.motion" />
       </BuilderGroup>
 
@@ -384,6 +384,12 @@ const paddingBoxClasses = {
 const deleteTarget = ref(null);
 const busy = ref(false);
 const expanded = ref({ presets: false, colors: false, typography: false, headings: false, links: false, buttons: false, fields: false, layout: false, spacing: false, corners: false, shadows: false, motion: false });
+
+/** Open one group, for links straight to it. */
+function openGroup(name) {
+  if (name in expanded.value) expanded.value[name] = true;
+}
+defineExpose({ openGroup });
 
 const palettes = computed(() => {
   if (theme.value.mode === "dark") return [{ key: "dark_colors" }];

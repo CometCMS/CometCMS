@@ -281,15 +281,11 @@ final class MediaController extends BaseController
     {
         $user = $this->requireUser();
 
-        if ($this->can($user, $action, ['type' => 'media'])) {
-            return null;
-        }
-
         if (!$this->permissions->grantsAction($user, $action)) {
             $this->json(['error' => ['code' => 'forbidden', 'message' => 'You do not have permission to perform this action.']], 403);
         }
 
-        return fn(array $context): bool => $this->can($user, $action, $context);
+        return $this->itemFilter($user, $action, ['type' => 'media']);
     }
 
     /** Bulk actions are all-or-nothing: refuse when any selected file is out of reach. */

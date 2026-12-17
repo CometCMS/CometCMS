@@ -174,7 +174,8 @@
         />
 
         <!-- Content areas are managed in layouts, separately from custom fields. -->
-        <section v-if="areaFields.length" aria-labelledby="content-areas-title" class="card p-6">
+        <details v-if="areaFields.length" class="card p-6">
+          <summary class="cursor-pointer text-sm font-medium">{{ t("site.page.advanced") }}</summary>
           <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
               <h2 id="content-areas-title" class="card-title flex items-center gap-2">
@@ -209,7 +210,7 @@
               </button>
             </li>
           </ul>
-        </section>
+        </details>
       </div>
 
       <div v-show="activeTab === 'seo'" data-settings-tab="seo" role="tabpanel" :aria-label="t('contentTypeEdit.tab.seo')">
@@ -228,36 +229,14 @@
       <div v-show="activeTab === 'fields'" data-settings-tab="fields" role="tabpanel" :aria-label="t('contentTypeEdit.tab.fields')">
         <!-- Custom fields supply values to shared page layouts. -->
         <div class="card p-6">
-          <div class="mb-4 flex items-center justify-between gap-3">
-            <h2 class="card-title">{{ t("contentTypeEdit.fields") }}</h2>
-
-            <div v-if="customFields.length > 1" class="flex items-center gap-2 text-xs">
-              <button
-                type="button"
-                class="font-medium text-slate-500 transition-colors hover:text-theme-600"
-                @click="fieldBuilder?.expandAllFields()"
-              >
-                {{ t("contentTypeEdit.expandAll") }}
-              </button>
-              <span class="text-slate-300">/</span>
-              <button
-                type="button"
-                class="font-medium text-slate-500 transition-colors hover:text-theme-600"
-                @click="fieldBuilder?.collapseAllFields()"
-              >
-                {{ t("contentTypeEdit.collapseAll") }}
-              </button>
-            </div>
-          </div>
-
-          <p class="mb-4 text-xs text-slate-500">{{ t("contentTypeEdit.fieldsHint") }}</p>
-
+          <h2 class="card-title">{{ t("contentTypeEdit.fields") }}</h2>
+          <p class="mt-2 mb-5 text-sm text-slate-500">{{ t("contentTypeEdit.fieldsHint") }}</p>
           <FieldBuilder
-            ref="fieldBuilder"
             v-model="customFields"
             :field-types="fieldTypes"
             :content-types="contentTypes"
             :field-errors="customFieldErrors"
+            @update:model-value="customFieldErrors = {}"
           />
         </div>
 
@@ -471,7 +450,6 @@ const customFieldErrors = ref({});
 const saving = ref(false);
 const deleting = ref(false);
 const showDeleteModal = ref(false);
-const fieldBuilder = ref(null);
 
 watch(
   [form, customFields],
@@ -568,6 +546,13 @@ async function saveWebsiteRoute(name) {
   websiteErrors.value = {};
   try {
     const saved = await site.saveRoute(name, websiteRoute.value);
+    // Enabling pages can add the managed body and bump the schema revision.
+    if (!isNew.value && saved.enabled && !areaFields.value.length) {
+      const schema = (await api.contentTypes.get(name)).data;
+      form.value.revision = schema.revision;
+      areaFields.value = Object.entries(schema.fields).filter(([, field]) => field.type === "page").map(([key, field]) => ({ key, ...field }));
+      await loadAreaUsage();
+    }
     websiteRoute.value = JSON.parse(JSON.stringify(saved));
     routeClean = JSON.stringify(websiteRoute.value);
     websiteStatus.value = {

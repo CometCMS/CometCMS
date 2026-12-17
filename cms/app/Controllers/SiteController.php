@@ -13,6 +13,7 @@ use CometCMS\Site\FormCaptcha;
 use CometCMS\Site\FormRepository;
 use CometCMS\Site\FormSubmission;
 use CometCMS\Site\FormUploads;
+use CometCMS\Site\FormToken;
 use CometCMS\Site\LayoutSchema;
 use CometCMS\Site\PlaceholderPage;
 use CometCMS\Site\SiteContext;
@@ -186,7 +187,7 @@ final class SiteController
         }
         $result = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $maxBytes
             ? ['status' => FormSubmission::ERROR, 'errors' => ['form' => 'The submission is too large.']]
-            : FormSubmission::make($site)->submit($form, $_POST, (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'), LayoutSchema::key($_POST['_locale'] ?? ''), $_FILES);
+            : FormSubmission::make($site)->submit($form, $_POST, FormSubmission::visitor($_SERVER), LayoutSchema::key($_POST['_locale'] ?? ''), $_FILES);
 
         if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
             $sent = $result['status'] === FormSubmission::SENT;
@@ -285,6 +286,8 @@ final class SiteController
     /** $context, for website pages, lets installed block scripts through the CSP. */
     private function send(array $response, string $cacheStatus, ?SiteContext $context = null): never
     {
+        $personalized = $context !== null && str_contains($response['body'], '<!--comet-form:');
+        if ($personalized) $response['body'] = (new FormToken($context->site->workspace()))->personalize($response['body']);
         $etag = '"' . substr(sha1($response['body']), 0, 20) . '"';
 
         http_response_code((int) $response['status']);
@@ -294,7 +297,7 @@ final class SiteController
         header('X-CometCMS-Cache: ' . $cacheStatus);
         // no-transform keeps proxies and host optimizers (Cloudflare, mod_pagespeed)
         // from rewriting inline scripts, which the hash-based CSP would then block.
-        header('Cache-Control: public, max-age=0, must-revalidate, no-transform');
+        header($personalized ? 'Cache-Control: private, no-store, no-transform' : 'Cache-Control: public, max-age=0, must-revalidate, no-transform');
         header('ETag: ' . $etag);
         if ($response['status'] === 503) {
             header('Retry-After: 3600');

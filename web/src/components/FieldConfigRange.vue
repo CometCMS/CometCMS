@@ -1,5 +1,5 @@
 <template>
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+  <div class="grid grid-cols-2 gap-3">
     <div>
       <label :for="`${uid}-min`" class="text-xs text-slate-500 block mb-1">{{ t("fieldConfig.minimum") }}</label>
       <input

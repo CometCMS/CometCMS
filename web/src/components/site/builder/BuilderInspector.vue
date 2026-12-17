@@ -1,5 +1,25 @@
 <template>
-  <div v-if="templatePart" class="flex h-full flex-col overflow-y-auto">
+  <!-- A section of the layout, selected while editing a page's content: locked here. -->
+  <div v-if="templatePart === 'section'" class="flex h-full flex-col overflow-y-auto">
+    <div class="flex items-center gap-3 border-b border-slate-200 p-4">
+      <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#f8eaf3] text-[#8c3b73] ring-1 ring-inset ring-[#ac477e]/50">
+        <Icon icon="mdi:lock-outline" class="h-5 w-5" aria-hidden="true" />
+      </span>
+      <div class="min-w-0">
+        <p class="text-xs text-slate-500">{{ t("site.builder.templatePart") }}</p>
+        <h2 class="text-sm font-semibold text-slate-900">{{ t("site.frame.section") }}</h2>
+      </div>
+    </div>
+    <div class="space-y-4 p-4">
+      <p class="text-sm leading-relaxed text-slate-600">{{ t("site.frame.sectionHint", { scope: layoutName }) }}</p>
+      <button type="button" class="btn-primary w-full justify-between" @click="$emit('change-template-part', 'section')">
+        <span>{{ t("site.frame.changeInLayout") }}</span>
+        <Icon icon="mdi:arrow-right" class="h-4 w-4 shrink-0" aria-hidden="true" />
+      </button>
+    </div>
+  </div>
+
+  <div v-else-if="templatePart" class="flex h-full flex-col overflow-y-auto">
     <div class="flex items-center gap-3 border-b border-slate-200 p-4">
       <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#f8eaf3] text-[#8c3b73] ring-1 ring-inset ring-[#ac477e]/50">
         <Icon :icon="templatePart === 'header' ? 'mdi:page-layout-header' : 'mdi:page-layout-footer'" class="h-5 w-5" aria-hidden="true" />
@@ -10,7 +30,17 @@
       </div>
     </div>
     <div class="space-y-4 p-4">
-      <div v-if="frame" class="space-y-1.5">
+      <!-- On an entry's page the header and footer belong to its layout: shown here, changed there. -->
+      <div v-if="frame?.readOnly" class="space-y-2">
+        <p class="text-xs font-semibold text-slate-700">{{ t("site.frame.assign") }}</p>
+        <p class="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-800 ring-1 ring-inset ring-slate-200">{{ frameLabel(t, frame.value, templatePart, frame.components) }}</p>
+        <p class="text-xs text-slate-500">{{ t("site.frame.readOnly", { scope: frame.scope }) }}</p>
+        <button type="button" class="btn-secondary w-full justify-between" @click="$emit('change-template-part', templatePart)">
+          <span>{{ t("site.frame.changeInLayout") }}</span>
+          <Icon icon="mdi:arrow-right" class="h-4 w-4 shrink-0" aria-hidden="true" />
+        </button>
+      </div>
+      <div v-else-if="frame" class="space-y-1.5">
         <label for="builder-frame-assign" class="block text-xs font-semibold text-slate-700">{{ t("site.frame.assign") }}</label>
         <select
           id="builder-frame-assign"
@@ -79,7 +109,7 @@
           <Icon icon="mdi:language-javascript" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />{{ t("site.extensions.scriptPreviewHint") }}
         </p>
       </div>
-      <button type="button" class="inspector-action" :title="t('site.builder.duplicate')" :disabled="locked || builder.isCard(node) || node.kind === 'area_content'" @click="builder.duplicate(node.id)">
+      <button type="button" v-if="!builder.constrained.value" class="inspector-action" :title="t('site.builder.duplicate')" :disabled="locked || builder.isCard(node) || node.kind === 'area_content'" @click="builder.duplicate(node.id)">
         <Icon icon="mdi:content-copy" class="h-4 w-4" />
       </button>
       <button type="button" class="inspector-action hover:!text-red-600" :title="t('common.delete')" :disabled="locked" @click="builder.remove(node.id)">
@@ -87,7 +117,7 @@
       </button>
     </div>
 
-    <div v-if="!isInstance" class="mx-3 mb-1 flex shrink-0 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1" role="tablist">
+    <div v-if="!isInstance && !builder.constrained.value" class="mx-3 mb-1 flex shrink-0 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1" role="tablist">
       <button
         v-for="option in inspectorTabs"
         :key="option.value"
@@ -111,7 +141,7 @@
       <template v-if="isInstance">
         <div class="rounded-lg bg-slate-50 px-3 py-3 text-xs text-slate-600 ring-1 ring-slate-200">
           <p v-if="!component" class="text-amber-800">{{ t("site.component.missingHint") }}</p>
-          <div class="mt-3 flex flex-wrap gap-2">
+          <div v-if="!builder.constrained.value" class="mt-3 flex flex-wrap gap-2">
             <button v-if="component && builder.canEditComponents" type="button" class="btn-primary btn-sm" @click="builder.editComponent(component.id)">
               <Icon icon="mdi:puzzle-edit-outline" class="mr-1 h-4 w-4" />{{ t("site.component.edit") }}
             </button>
@@ -181,6 +211,10 @@
         </div>
       </template>
 
+      <template v-else-if="builder.constrained.value">
+        <p class="text-xs text-slate-500">{{ t('site.page.' + builder.pageEditing.value + 'Hint') }}</p>
+        <BuilderControl v-for="key in visibleProps.filter(key => propSpec[key]?.localized)" :key="node.id + key" :node="node" :name="key" :def="propSpec[key]" :value="node.props[key]" :variants="false" @update="builder.updateValue(node.id, 'props', key, $event)" />
+      </template>
       <template v-else-if="tab === 'content'">
         <ColumnLayoutPicker v-if="['row', 'column'].includes(node.kind) && !builder.isCard(node)" :node="node" />
         <div v-if="fieldWarning" class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200">
@@ -248,49 +282,67 @@
         </BuilderGroup>
         <BuilderTabs v-if="node.kind === 'tabs'" :group="node" />
         <p v-if="node.kind === 'tab'" class="text-xs text-slate-500">{{ t('site.tabs.contentHint') }}</p>
-        <div v-if="node.kind === 'page_content' && areaChoices.length > 1">
-          <label class="mb-1 block text-xs text-slate-500" :for="`builder-${node.id}-area`">{{ t("site.page.area") }}</label>
-          <select
-            :id="`builder-${node.id}-area`"
-            class="form-select w-full rounded-lg border-slate-300 py-1.5 text-xs"
-            :value="pageFieldLabel === null ? '' : node.props.field"
-            :disabled="renamingArea || builder.translating?.value"
-            @change="chooseArea($event.target.value)"
+        <template v-if="node.kind === 'page_content'">
+          <label class="block text-xs font-medium">
+            {{ t('site.page.editing') }}
+            <select class="form-select mt-1 w-full rounded-lg border-slate-300 py-1.5 text-sm" :value="node.props.editing || 'freeform'" :disabled="builder.translating.value" @change="updateProp('editing', $event.target.value)">
+              <option v-for="mode in ['structured', 'flexible', 'freeform']" :key="mode" :value="mode">{{ t('site.page.' + mode) }}</option>
+            </select>
+          </label>
+          <p class="text-xs text-slate-500">{{ t('site.page.' + (node.props.editing || 'freeform') + 'Hint') }}</p>
+        </template>
+        <details v-if="node.kind === 'page_content'" :open="pageFieldLabel === null" class="space-y-3">
+          <summary class="cursor-pointer text-xs font-medium">{{ t('site.page.advanced') }}</summary>
+          <div>
+            <label class="mb-1 block text-xs text-slate-500" :for="`builder-${node.id}-initial`">{{ t('site.page.initial') }}</label>
+            <select :id="`builder-${node.id}-initial`" class="form-select w-full rounded-lg border-slate-300 py-1.5 text-xs" :value="node.props.content_mode || 'inherit'" :disabled="builder.translating.value" @change="updateProp('content_mode', $event.target.value)">
+              <option value="starter">{{ t('site.page.starter') }}</option>
+              <option value="inherit">{{ t('site.page.inherit') }}</option>
+            </select>
+            <p class="mt-1 text-[11px] text-slate-400">{{ t(node.props.content_mode === 'starter' ? 'site.page.starterHint' : 'site.page.placeHint') }}</p>
+          </div>
+          <div v-if="areaChoices.length > 1">
+            <label class="mb-1 block text-xs text-slate-500" :for="`builder-${node.id}-area`">{{ t("site.page.area") }}</label>
+            <select
+              :id="`builder-${node.id}-area`"
+              class="form-select w-full rounded-lg border-slate-300 py-1.5 text-xs"
+              :value="pageFieldLabel === null ? '' : node.props.field"
+              :disabled="renamingArea || builder.translating?.value"
+              @change="chooseArea($event.target.value)"
+            >
+              <option v-for="choice in areaChoices" :key="choice.key" :value="choice.key">{{ choice.label }}</option>
+            </select>
+            <p class="mt-1 text-[11px] text-slate-400">{{ t("site.page.areaHint") }}</p>
+          </div>
+          <BuilderAreaCleanup />
+          <div v-if="pageFieldLabel !== null">
+            <label class="mb-1 block text-xs text-slate-500" :for="`builder-${node.id}-area-name`">{{ t("site.page.areaName") }}</label>
+            <input
+              :id="`builder-${node.id}-area-name`"
+              :key="`${node.props.field}-${builder.locale.value}`"
+              type="text"
+              class="form-input w-full rounded-lg border-slate-300 py-1.5 text-xs"
+              :value="pageFieldLabel"
+              :disabled="!builder.canAddPageField() || renamingArea"
+              @keydown.enter="$event.target.blur()"
+              @change="renameArea($event.target.value)"
+            />
+            <p class="mt-1 text-[11px] text-slate-400">{{ t("site.page.areaNameHint") }}</p>
+          </div>
+          <p v-if="node.props.field && pageFieldLabel === null" class="rounded-lg bg-amber-50 px-3 py-3 text-xs text-amber-800 ring-1 ring-amber-200">
+            {{ t("site.page.missingArea") }}
+          </p>
+          <button
+            v-if="pageFieldLabel === null && areaChoices.length <= 1 && builder.canAddPageField()"
+            type="button"
+            class="btn-primary btn-sm"
+            :disabled="renamingArea"
+            @click="setUpArea"
           >
-            <option v-for="choice in areaChoices" :key="choice.key" :value="choice.key">{{ choice.label }}</option>
-          </select>
-          <p class="mt-1 text-[11px] text-slate-400">{{ t("site.page.areaHint") }}</p>
-        </div>
-        <BuilderAreaCleanup v-if="node.kind === 'page_content'" />
-        <div v-if="node.kind === 'page_content' && pageFieldLabel !== null">
-          <label class="mb-1 block text-xs text-slate-500" :for="`builder-${node.id}-area-name`">{{ t("site.page.areaName") }}</label>
-          <input
-            :id="`builder-${node.id}-area-name`"
-            :key="`${node.props.field}-${builder.locale.value}`"
-            type="text"
-            class="form-input w-full rounded-lg border-slate-300 py-1.5 text-xs"
-            :value="pageFieldLabel"
-            :disabled="!builder.canAddPageField() || renamingArea"
-            @keydown.enter="$event.target.blur()"
-            @change="renameArea($event.target.value)"
-          />
-          <p class="mt-1 text-[11px] text-slate-400">{{ t("site.page.areaNameHint") }}</p>
-        </div>
-        <p v-if="node.kind === 'page_content' && node.props.field && pageFieldLabel === null" class="rounded-lg bg-amber-50 px-3 py-3 text-xs text-amber-800 ring-1 ring-amber-200">
-          {{ t("site.page.missingArea") }}
-        </p>
-        <button
-          v-if="node.kind === 'page_content' && pageFieldLabel === null && areaChoices.length <= 1 && builder.canAddPageField()"
-          type="button"
-          class="btn-primary btn-sm"
-          :disabled="renamingArea"
-          @click="setUpArea"
-        >
-          <Icon icon="mdi:file-document-edit-outline" class="mr-1 h-4 w-4" />{{ t("site.page.setUpArea") }}
-        </button>
-        <p v-if="node.kind === 'page_content'" class="rounded-lg bg-slate-50 px-3 py-3 text-xs text-slate-600 ring-1 ring-slate-200">
-          {{ node.props.field || builder.canAddPageField() ? t("site.page.placeHint") : t("site.page.noFieldHint") }}
-        </p>
+            <Icon icon="mdi:file-document-edit-outline" class="mr-1 h-4 w-4" />{{ t("site.page.setUpArea") }}
+          </button>
+          <p v-if="!node.props.field && !builder.canAddPageField()" class="text-xs text-slate-500">{{ t("site.page.noFieldHint") }}</p>
+        </details>
         <p v-if="node.kind === 'site_content'" class="rounded-lg bg-slate-50 px-3 py-3 text-xs text-slate-600 ring-1 ring-slate-200">{{ t('site.modal.contentHint') }}</p>
         <p v-if="node.kind === 'component_area'" class="rounded-lg bg-slate-50 px-3 py-3 text-xs text-slate-600 ring-1 ring-slate-200">{{ t("site.area.componentHint") }}</p>
         <template v-if="node.kind === 'area_content'">
@@ -319,7 +371,7 @@
             </template>
           </div>
         </div>
-        <p v-if="visibleProps.length === 0 && !['site_content', 'component_area', 'area_content'].includes(node.kind)" class="text-xs text-slate-500">{{ t("site.builder.noOptions") }}</p>
+        <p v-if="visibleProps.length === 0 && !['site_content', 'page_content', 'component_area', 'area_content'].includes(node.kind)" class="text-xs text-slate-500">{{ t("site.builder.noOptions") }}</p>
       </template>
 
       <template v-else>
@@ -405,13 +457,15 @@ import { resolveLocalized } from "../../../composables/localizedValues.js";
 import { isVideoFile } from "../../../composables/mediaUtils.js";
 
 const props = defineProps({
+  /** "header", "footer", or "section" for a section of the layout around a page's content. */
   templatePart: { type: String, default: null },
+  layoutName: { type: String, default: "" },
   /** The layout's header or footer: `{ value, components, scope }`, or null where it can't be assigned. */
   frame: { type: Object, default: null },
   /** Whether the search results page is edited: only there do lists have search results to show. */
   searchPage: { type: Boolean, default: false },
 });
-defineEmits(["edit-template-part", "assign-template-part"]);
+defineEmits(["edit-template-part", "assign-template-part", "change-template-part"]);
 
 /** A button's own colors sit with its style, though they are props. */
 const BUTTON_COLORS = ["button_color", "button_text_color", "button_border_color"];

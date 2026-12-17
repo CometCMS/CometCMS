@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="editor-sticky-header flex items-center gap-3">
+    <div ref="entryHeader" class="editor-sticky-header flex flex-wrap items-center gap-2 sm:gap-3">
       <router-link
         :to="backLink"
         class="icon-btn"
@@ -8,44 +8,54 @@
       >
         <Icon icon="mdi:arrow-left" class="w-[18px] h-[18px]" />
       </router-link>
-      <div class="min-w-0">
-        <div v-if="contentTypeSchema" class="truncate text-xs font-medium text-slate-500">
-          {{ contentTypeSchema.label }}
+      <div class="min-w-0 flex-1 basis-40">
+        <div v-if="contentTypeSchema" class="flex items-center gap-2 text-xs font-medium text-slate-500">
+          <span class="truncate">{{ collectionLabel(contentTypeSchema, t) }}</span>
+          <span v-if="canSaveEntry && formLoaded && !saving && (isDirty || !isNew)" role="status" class="flex shrink-0 items-center gap-1 text-xs font-normal text-slate-500">
+            <Icon :icon="isDirty ? 'mdi:circle-small' : 'mdi:check'" :class="isDirty ? 'text-amber-500' : 'text-theme-600'" class="h-4 w-4" />
+            {{ t(isDirty ? "site.builder.status.unsaved" : "contentEdit.saved") }}
+          </span>
         </div>
         <h1 class="text-xl font-semibold tracking-tight text-slate-900 truncate">
           {{ editorTitle }}
         </h1>
       </div>
-      <div class="ml-auto flex items-center gap-2">
+      <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
+        <button v-if="!wideEditor && !loadError" type="button" class="btn-secondary max-[1200px]:px-2.5" :aria-label="t('contentEdit.settings')" :title="t('contentEdit.settings')" @click="settingsOpen = true">
+          <Icon icon="mdi:tune-variant" class="h-4 w-4" />
+          <span class="hidden md:inline">{{ t("contentEdit.settings") }}</span>
+        </button>
         <a
           v-if="!isNew && siteLinks?.url"
           :href="siteLinks.url"
           target="_blank"
           rel="noopener"
-          class="btn-secondary"
-          :title="siteLinks.url"
+          class="btn-secondary max-[1200px]:px-2.5"
+          :aria-label="t('site.entry.view')" :title="siteLinks.url"
         >
           <Icon icon="mdi:open-in-new" class="h-4 w-4" />
-          <span class="hidden sm:inline">{{ t("site.entry.view") }}</span>
+          <span class="hidden min-[1200px]:inline">{{ t("site.entry.view") }}</span>
         </a>
         <button
           v-if="siteLinks?.previewable"
           type="button"
-          class="btn-secondary"
+          class="btn-secondary max-[1200px]:px-2.5"
           :disabled="fullPreview.opening.value"
-          :title="t('site.entry.previewHint')"
+          :aria-label="t('site.entry.preview')" :title="t('site.entry.previewHint')"
           @click="openWebsitePreview"
         >
           <Icon icon="mdi:eye-outline" class="h-4 w-4" />
-          <span class="hidden sm:inline">{{ t("site.entry.preview") }}</span>
+          <span class="hidden min-[1200px]:inline">{{ t("site.entry.preview") }}</span>
         </button>
         <button
           v-if="!isNew"
+          :aria-label="t('contentEdit.history')" :title="t('contentEdit.history')"
           @click="openRevisions"
-          class="btn-secondary"
+          class="btn-secondary max-[1200px]:px-2.5"
           type="button"
         >
-          {{ t("contentEdit.history") }}
+          <Icon icon="mdi:history" class="h-4 w-4" />
+          <span class="hidden min-[1200px]:inline">{{ t("contentEdit.history") }}</span>
         </button>
         <span
           v-if="isReadOnly"
@@ -63,12 +73,6 @@
           @select="saveDraft"
         >
           {{ saving ? t("common.saving") : saveLabel }}
-          <template #badge>
-            <span
-              v-if="isDirty && !saving"
-              class="pointer-events-none absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-white"
-            ></span>
-          </template>
         </SplitButton>
       </div>
     </div>
@@ -174,17 +178,29 @@
       id="entry-form"
       ref="entryForm"
       @submit.prevent="handleSave(form.status === 'draft')"
-      class="space-y-6"
+      class="grid items-start gap-5"
+      :class="wideEditor ? 'grid-cols-[minmax(0,1fr)_minmax(18rem,30%)]' : 'grid-cols-1'"
     >
-      <!-- Core fields -->
-      <div class="card p-6 space-y-4">
-        <h2 class="card-title">
-          {{ t("contentEdit.core") }}
-        </h2>
-
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-
-          <div class="col-span-1">
+      <div class="min-w-0 space-y-5">
+        <div class="card space-y-4 p-4 sm:p-6">
+          <div v-if="isNew && contentTypeLocales.length > 0">
+            <label for="content-locale" class="form-label">{{ t("contentEdit.locale") }}</label>
+            <select
+              id="content-locale"
+              v-model="form.locale"
+              :disabled="isReadOnly"
+              class="form-select w-full rounded-lg border-slate-300 text-sm"
+            >
+              <option
+                v-for="loc in orderedContentTypeLocales"
+                :key="loc"
+                :value="loc"
+              >
+                {{ entryLanguageName(loc) }}
+              </option>
+            </select>
+          </div>
+          <div>
             <label for="content-title" class="form-label">{{ t("contentEdit.title") }}</label>
             <TranslationInfo v-if="fullEntry" :value="fullEntry.values?.title" :locale="currentLocale" :default-locale="defaultLocale" :readonly="isReadOnly" @reset="resetTranslation('title')" />
             <input
@@ -193,7 +209,7 @@
               type="text"
               required
               :readonly="isReadOnly"
-              class="form-input w-full rounded-lg border-slate-300 text-sm"
+              class="form-input w-full rounded-lg border-slate-300 text-lg font-medium"
               :class="{ 'border-red-400': fieldErrors.title }"
               :aria-invalid="!!fieldErrors.title || undefined"
             />
@@ -203,7 +219,6 @@
           <div>
             <label for="content-slug" class="form-label">
               {{ t("contentEdit.slug") }}
-
             </label>
             <input
               id="content-slug"
@@ -216,7 +231,17 @@
             />
             <p v-if="fieldErrors.slug" class="mt-1 text-xs text-red-600">{{ fieldErrors.slug }}</p>
           </div>
-
+          <div v-if="!isNew && siteLinks?.url" class="space-y-1 text-xs">
+            <EntryUrl :url="siteLinks.url" :label="t('contentEdit.websiteUrl')" />
+            <div v-if="siteLinks.url_conflict" role="status" class="mt-2 flex items-start gap-2 rounded-lg bg-amber-50 p-2.5 text-amber-900">
+              <Icon icon="mdi:alert-outline" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div class="space-y-1">
+                <p>{{ t("contentEdit.websiteUrlConflict") }}</p>
+                <router-link v-if="siteLinks.can_manage" to="/website/general" class="inline-block font-medium underline hover:no-underline">{{ t("contentEdit.websiteUrlDomains") }}</router-link>
+                <p v-else>{{ t("contentEdit.websiteUrlAskAdmin") }}</p>
+              </div>
+            </div>
+          </div>
           <div v-if="contentTypeSchema?.hierarchical">
             <label for="content-parent" class="form-label">{{ t("contentEdit.parent") }}</label>
             <select
@@ -234,285 +259,210 @@
             </select>
             <p v-if="fieldErrors.parent" class="mt-1 text-xs text-red-600">{{ fieldErrors.parent }}</p>
           </div>
-
-          <!-- The website template of this entry's page: automatic, or one chosen here. -->
-          <div v-if="templateOptions.length > 1">
-            <label for="content-template" class="form-label">{{ t("contentEdit.template") }}</label>
-            <select
-              id="content-template"
-              v-model="pageTemplate"
-              :disabled="isReadOnly"
-              class="form-select w-full rounded-lg border-slate-300 text-sm"
-              :class="{ 'border-red-400': fieldErrors.page_template }"
-              aria-describedby="content-template-hint"
-            >
-              <option value="">{{ t("contentEdit.templateAutomatic") }}</option>
-              <option v-for="option in templateOptions" :key="option.id" :value="option.id">{{ option.name }}</option>
-            </select>
-            <p id="content-template-hint" class="mt-1 text-xs text-slate-500">{{ templateHint }}</p>
-            <p v-if="fieldErrors.page_template" class="mt-1 text-xs text-red-600">{{ fieldErrors.page_template }}</p>
-          </div>
-
-
-          <div>
-            <label for="content-status" class="form-label">{{ t("contentEdit.status") }}</label>
-            <select
-              id="content-status"
-              v-model="form.status"
-              :disabled="isReadOnly"
-              class="form-select w-full rounded-lg border-slate-300 text-sm"
-            >
-              <option v-for="s in statuses" :key="s.value" :value="s.value">
-                {{ s.label }}
-              </option>
-            </select>
-            <p v-if="fieldErrors.status" class="mt-1 text-xs text-red-600">{{ fieldErrors.status }}</p>
-          </div>
-
-          <div v-if="isNew && contentTypeLocales.length > 0">
-            <label for="content-locale" class="form-label">{{ t("contentEdit.locale") }}</label>
-            <select
-              id="content-locale"
-              v-model="form.locale"
-              :disabled="isReadOnly"
-              class="form-select w-full rounded-lg border-slate-300 text-sm"
-            >
-              <option
-                v-for="loc in orderedContentTypeLocales"
-                :key="loc"
-                :value="loc"
-              >
-                {{ localeLabel(loc) }}
-              </option>
-            </select>
-          </div>
-          <div v-else>
-            <label for="content-author" class="form-label">{{ t("contentEdit.author") }}</label>
-            <!-- Without users.read the user list is unavailable; show the account id instead. -->
-            <input
-              v-if="users.length === 0"
-              id="content-author"
-              :value="form.author_id ?? auth.user?.username ?? ''"
-              type="text"
-              readonly
-              class="form-input w-full rounded-lg border-slate-300 bg-slate-50 text-sm text-slate-600"
-            />
-            <select
-              v-else
-              id="content-author"
-              v-model="form.author_id"
-              :disabled="isReadOnly"
-              class="form-select w-full rounded-lg border-slate-300 text-sm"
-            >
-              <option :value="null" disabled>
-                {{ t("contentEdit.select") }}
-              </option>
-              <option v-for="u in users" :key="u.id" :value="u.id">
-                {{ u.username }}
-              </option>
-            </select>
-          </div>
-
-
-          <div>
-            <label for="content-published-at" class="form-label">
-              <template v-if="form.status === 'published' && isScheduled"
-                >{{ t("contentEdit.scheduledFor") }}
-                <span class="text-slate-400 font-normal ml-1">{{
-                  t("contentEdit.autoPublishes")
-                }}</span></template
-              >
-              <template v-else>{{ t("contentEdit.publishedAt") }}</template>
-            </label>
-            <input
-              id="content-published-at"
-              v-model="form.published_at"
-              type="datetime-local"
-              :readonly="isReadOnly"
-              class="form-input w-full rounded-lg border-slate-300 text-sm"
-            />
-            <p v-if="fieldErrors.published_at" class="mt-1 text-xs text-red-600">{{ fieldErrors.published_at }}</p>
-          </div>
         </div>
 
-        <dl v-if="!isNew && (siteLinks?.url || contentTypeSchema?.api_enabled)" class="space-y-3 border-t border-slate-100 pt-4 text-xs">
-          <div v-if="siteLinks?.url" class="space-y-1">
-            <dt class="font-medium text-slate-500">{{ t("contentEdit.websiteUrl") }}</dt>
-            <dd>
-              <a :href="siteLinks.url" target="_blank" rel="noopener" class="inline-flex max-w-full items-start gap-1.5 text-theme-700 hover:underline">
-                <span class="min-w-0 break-all">{{ siteLinks.url }}</span>
-                <Icon icon="mdi:open-in-new" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              </a>
-              <div v-if="siteLinks.url_conflict" role="status" class="mt-2 flex items-start gap-2 rounded-lg bg-amber-50 p-2.5 text-amber-900">
-                <Icon icon="mdi:alert-outline" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <div class="space-y-1">
-                  <p>{{ t("contentEdit.websiteUrlConflict") }}</p>
-                  <router-link v-if="siteLinks.can_manage" to="/website/general" class="inline-block font-medium underline hover:no-underline">{{ t("contentEdit.websiteUrlDomains") }}</router-link>
-                  <p v-else>{{ t("contentEdit.websiteUrlAskAdmin") }}</p>
-                </div>
-              </div>
-            </dd>
-          </div>
-          <div v-if="contentTypeSchema?.api_enabled" class="space-y-1">
-            <dt class="font-medium text-slate-500">{{ t("contentEdit.apiUrl") }}</dt>
-            <dd>
-              <a :href="apiEndpointUrl" target="_blank" rel="noopener" class="inline-flex max-w-full items-start gap-1.5 text-theme-700 hover:underline">
-                <span class="min-w-0 break-all">{{ apiEndpointUrl }}</span>
-                <Icon icon="mdi:open-in-new" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              </a>
-            </dd>
-          </div>
-        </dl>
-
-        <!-- Entry metadata (read-only) -->
-        <div
-          v-if="!isNew"
-          class="pt-2 border-t border-slate-100 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-slate-500"
-        >
-          <div class="flex gap-1.5">
-            <span class="font-medium text-slate-400 shrink-0">{{
-              t("contentEdit.created")
-            }}</span>
-            <span>{{ formatDateTime(entryMeta.created_at) }}</span>
-          </div>
-          <div class="flex gap-1.5">
-            <span class="font-medium text-slate-400 shrink-0">{{
-              t("contentEdit.updated")
-            }}</span>
-            <span>{{ formatDateTime(entryMeta.updated_at) }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Entries with page content design their own page; the layout around it is shared. -->
-      <section
-        v-if="!isNew && (siteLinks?.can_edit_pages || siteLinks?.can_edit_layouts) && siteLinks.routed && pageAreas.length"
-        class="card page-builder-cta page-builder-overview"
-        :aria-label="t('site.page.layoutAndContent')"
-      >
-        <div class="page-builder-overview-main">
-          <div class="page-builder-overview-content">
-            <h2 class="page-builder-overview-heading">{{ t('site.page.layoutAndContent') }}</h2>
-            <div class="page-builder-overview-areas">
-              <button
-                v-for="field in pageAreas"
-                :key="field.key"
-                type="button"
-                class="page-builder-overview-area"
-                :aria-pressed="activePageArea?.key === field.key"
-                @click="selectedPageArea = field.key"
-              >
-                <span class="page-builder-overview-icon" aria-hidden="true">
-                  <Icon icon="mdi:file-document-outline" class="h-7 w-7" />
-                </span>
-                <span class="min-w-0">
-                  <span class="block text-base font-semibold text-slate-900">{{ field.label }}</span>
-                  <span class="page-builder-cta-description mt-1 block text-sm text-slate-500">
-                    {{ t(field.customized ? 'site.page.ownHint' : 'site.page.defaultHint') }}
-                  </span>
-                </span>
-              </button>
+        <!-- The entry's page on the website: its own content, and the layout around it. -->
+        <section v-if="showsPage" class="page-card card space-y-4 p-4 sm:p-6">
+          <div class="flex flex-wrap items-center gap-4">
+            <div class="min-w-0 flex-1 basis-64">
+              <h2 class="card-title">{{ t('site.page.title') }}</h2>
+              <p class="card-description">{{ t(canEditPage ? 'site.page.editHint' : hasNoArea ? 'site.page.noArea' : 'site.page.layoutOnlyHint') }}</p>
             </div>
-          </div>
-          <div class="page-builder-overview-actions">
-            <div class="page-builder-overview-illustration" aria-hidden="true">
-              <span class="page-builder-overview-pencil"><Icon icon="mdi:pencil-outline" class="h-7 w-7" /></span>
-            </div>
-            <template v-if="!isReadOnly && activePageArea && siteLinks.can_edit_pages">
-              <router-link
-                :to="pageLink(activePageArea.key)"
-                class="btn-primary w-full !whitespace-normal !py-2.5"
-                :title="t('site.page.editInBuilder', { label: activePageArea.label })"
-              >
-                <Icon icon="mdi:square-edit-outline" class="h-5 w-5 shrink-0" aria-hidden="true" />
-                {{ t('site.page.design') }}
-                <Icon icon="mdi:arrow-right" class="ml-auto h-5 w-5 shrink-0" aria-hidden="true" />
-              </router-link>
-              <button
-                v-if="activePageArea.customized"
-                type="button"
-                class="btn-secondary w-full !whitespace-normal !py-2.5"
-                :title="t('site.page.resetArea', { label: activePageArea.label })"
-                :disabled="resettingPage"
-                @click="pendingPageReset = activePageArea.key"
-              >
-                <Icon icon="mdi:restore" class="h-5 w-5 shrink-0" aria-hidden="true" />
-                {{ t('site.page.reset') }}
+            <template v-if="canEditPage">
+              <select v-if="pageAreas.length > 1" :value="activePageArea?.key" @change="selectedPageArea = $event.target.value" class="form-select rounded-lg border-slate-300 text-sm" :aria-label="t('site.page.area')">
+                <option value="" disabled>{{ t('site.page.area') }}</option>
+                <option v-for="area in pageAreas" :key="area.key" :value="area.key">{{ area.label }}</option>
+              </select>
+              <button type="button" class="btn-secondary border-theme-500/40 bg-theme-500/10 text-theme-700 hover:bg-theme-500/20" :disabled="saving" @click="openPage">
+                <Icon icon="mdi:square-edit-outline" class="h-5 w-5" />
+                {{ t(isNew || isDirty ? 'site.page.saveEdit' : 'site.page.design') }}
               </button>
             </template>
           </div>
-        </div>
-        <div v-if="siteLinks.can_edit_layouts" class="page-builder-overview-footer">
-          <span class="page-builder-overview-icon" aria-hidden="true"><Icon icon="mdi:layers-triple-outline" class="h-6 w-6" /></span>
-          <p class="page-builder-cta-description text-sm text-slate-500">
-            {{ t('site.page.layoutHint') }}
-            <router-link :to="designLink" class="inline-flex items-center gap-1.5 font-semibold text-theme-700 hover:underline">
+          <div v-if="templateOptions.length > 1 || canOpenLayout" class="flex flex-wrap items-end gap-x-4 gap-y-2 border-t border-slate-100 pt-4">
+            <!-- Which layout the page uses: automatic, or one chosen here. -->
+            <div v-if="templateOptions.length > 1" class="min-w-0 flex-1 basis-64">
+              <label for="content-template" class="form-label">{{ t("contentEdit.template") }}</label>
+              <select
+                id="content-template"
+                v-model="pageTemplate"
+                :disabled="isReadOnly"
+                class="form-select w-full max-w-sm rounded-lg border-slate-300 text-sm"
+                :class="{ 'border-red-400': fieldErrors.page_template }"
+                aria-describedby="content-template-hint"
+              >
+                <option value="">{{ t("contentEdit.templateAutomatic") }}</option>
+                <option v-for="option in templateOptions" :key="option.id" :value="option.id">{{ option.name }}</option>
+              </select>
+              <p id="content-template-hint" class="mt-1 text-xs text-slate-500">{{ templateHint }}</p>
+              <p v-if="fieldErrors.page_template" class="mt-1 text-xs text-red-600">{{ fieldErrors.page_template }}</p>
+            </div>
+            <p v-else class="min-w-0 flex-1 basis-64 text-sm text-slate-500">{{ t("site.page.sharedLayoutHint") }}</p>
+            <router-link v-if="canOpenLayout" :to="designLink" class="btn-secondary" :title="t('site.page.editLayoutHint')">
+              <Icon icon="mdi:page-layout-header-footer" class="h-4 w-4" aria-hidden="true" />
               {{ t('site.page.editLayout') }}
-              <Icon icon="mdi:open-in-new" class="h-4 w-4 shrink-0" aria-hidden="true" />
             </router-link>
-          </p>
-        </div>
-      </section>
-      <!-- Pages and collection entries keep their design action alongside their content. -->
-      <PageBuilderCta
-        v-else-if="!isNew && siteLinks?.can_edit_layouts && siteLinks.routed"
-        :title="t('site.builderCta.title')"
-        :description="t('site.entry.editDesignHint')"
-        :to="designLink"
-        :action-label="t('site.entry.editDesign')"
-      />
+          </div>
+        </section>
 
-      <!-- Custom fields -->
-      <div v-if="hasCustomFields" class="card p-6 space-y-4">
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="card-title">
-            {{ t("contentEdit.fields") }}
-          </h2>
-          <router-link
-            v-if="canEditContentType"
-            :to="contentTypeEditLink"
-            class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-            :title="t('contentEdit.editContentType')"
-            :aria-label="t('contentEdit.editContentType')"
-          >
-            <Icon icon="mdi:cog-outline" class="h-5 w-5" />
-          </router-link>
-        </div>
-
-        <div class="grid grid-cols-1 gap-6 md:grid-cols-12">
-          <div
-            v-for="(config, fieldName) in customSchema"
-            :key="fieldName"
-            :class="fieldLayoutClass(config)"
-          >
-            <BaseField
-              :name="fieldName"
-              :config="config"
-              :locale="currentLocale"
-              :error="fieldErrors[fieldName]"
-              :readonly="isReadOnly || isReadonlyUniversalField(config)"
+        <!-- Custom fields -->
+        <div v-if="hasCustomFields" class="card p-4 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="card-title">
+              {{ t("contentEdit.fields") }}
+            </h2>
+            <router-link
+              v-if="canEditContentType"
+              :to="contentTypeEditLink"
+              class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+              :title="t('contentEdit.editContentType')"
+              :aria-label="t('contentEdit.editContentType')"
             >
-              <TranslationInfo v-if="fullEntry && config.localized !== false" :value="fullEntry.values?.[fieldName]" :locale="currentLocale" :default-locale="defaultLocale" :readonly="isReadOnly" @reset="resetTranslation(fieldName)" />
-              <FieldInput
+              <Icon icon="mdi:cog-outline" class="h-5 w-5" />
+            </router-link>
+          </div>
+
+          <div class="grid grid-cols-1 items-start gap-6 md:grid-cols-12" :style="{ '--field-toolbar-top': headerHeight + 'px' }">
+            <template v-for="(config, fieldName) in customSchema" :key="fieldName">
+              <h3 v-if="resolveLocalized(config.layout?.heading, currentLocale || defaultLocale, defaultLocale)?.trim()" class="col-span-full flex items-center gap-3 text-sm font-semibold text-slate-800">
+                {{ resolveLocalized(config.layout.heading, currentLocale || defaultLocale, defaultLocale) }}
+                <span class="h-px flex-1 bg-slate-200"></span>
+              </h3>
+              <BaseField
+                :class="fieldLayoutClass(config)"
                 :name="fieldName"
                 :config="config"
-              :locale="currentLocale"
-                v-model="form[fieldName]"
+                :locale="currentLocale"
+                :error="fieldErrors[fieldName]"
                 :readonly="isReadOnly || isReadonlyUniversalField(config)"
-              />
-            </BaseField>
+              >
+                <FieldInput
+                  :name="fieldName"
+                  :config="config"
+                  :locale="currentLocale"
+                  v-model="form[fieldName]"
+                  :readonly="isReadOnly || isReadonlyUniversalField(config)"
+                />
+                <template #after>
+                  <TranslationInfo v-if="fullEntry && config.localized !== false" :value="fullEntry.values?.[fieldName]" :locale="currentLocale" :default-locale="defaultLocale" :readonly="isReadOnly" @reset="resetTranslation(fieldName)" />
+                </template>
+              </BaseField>
+            </template>
           </div>
         </div>
       </div>
 
+      <component
+        :is="wideEditor ? 'aside' : SlidePanel"
+        v-bind="wideEditor ? {} : { modelValue: settingsOpen, title: t('contentEdit.settings'), width: '24rem' }"
+        @update:model-value="settingsOpen = $event"
+      >
+        <div class="space-y-4" :class="{ 'p-4': !wideEditor }">
+          <section class="card space-y-4 p-5">
+            <h2 class="card-title">{{ t("contentEdit.publishing") }}</h2>
+            <div>
+              <label for="content-status" class="form-label">{{ t("contentEdit.status") }}</label>
+              <div class="relative">
+                <span class="pointer-events-none absolute left-3 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full" :class="statusColor" aria-hidden="true" />
+                <select
+                  id="content-status"
+                  v-model="form.status"
+                  :disabled="isReadOnly"
+                  class="form-select w-full pl-8 rounded-lg border-slate-300 text-sm"
+                >
+                  <option v-for="s in statuses" :key="s.value" :value="s.value">
+                    {{ s.value === "published" && isScheduled ? t("status.scheduled") : s.label }}
+                  </option>
+                </select>
+              </div>
+              <p v-if="fieldErrors.status" class="mt-1 text-xs text-red-600">{{ fieldErrors.status }}</p>
+            </div>
+
+            <div v-if="!isNew || !contentTypeLocales.length">
+              <label for="content-author" class="form-label">{{ t("contentEdit.author") }}</label>
+              <!-- Without users.read the user list is unavailable; show the account id instead. -->
+              <input
+                v-if="users.length === 0"
+                id="content-author"
+                :value="form.author_id ?? auth.user?.username ?? ''"
+                type="text"
+                readonly
+                class="form-input w-full rounded-lg border-slate-300 bg-slate-50 text-sm text-slate-600"
+              />
+              <select
+                v-else
+                id="content-author"
+                v-model="form.author_id"
+                :disabled="isReadOnly"
+                class="form-select w-full rounded-lg border-slate-300 text-sm"
+              >
+                <option :value="null" disabled>
+                  {{ t("contentEdit.select") }}
+                </option>
+                <option v-for="u in users" :key="u.id" :value="u.id">
+                  {{ u.username }}
+                </option>
+              </select>
+              <p v-if="fieldErrors.author_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.author_id }}</p>
+            </div>
+
+            <div>
+              <label for="content-published-at" class="form-label">
+                <template v-if="form.status === 'published' && isScheduled"
+                  >{{ t("contentEdit.scheduledFor") }}
+                  <span class="text-slate-400 font-normal ml-1">{{
+                    t("contentEdit.autoPublishes")
+                  }}</span></template
+                >
+                <template v-else>{{ t("contentEdit.publishedAt") }}</template>
+              </label>
+              <input
+                id="content-published-at"
+                v-model="form.published_at"
+                type="datetime-local"
+                :readonly="isReadOnly"
+                class="form-input w-full rounded-lg border-slate-300 text-sm"
+              />
+              <p v-if="fieldErrors.published_at" class="mt-1 text-xs text-red-600">{{ fieldErrors.published_at }}</p>
+            </div>
+          </section>
+
+          <details v-if="!isNew" class="card p-5" :open="panels.info" @toggle="rememberPanel('info', $event)">
+            <summary class="card-title cursor-pointer">{{ t("contentEdit.info") }}</summary>
+            <div class="mt-4 space-y-2 text-xs text-slate-600">
+              <div class="flex flex-wrap justify-between gap-1.5">
+                <span class="font-medium text-slate-500 shrink-0">{{
+                  t("contentEdit.created")
+                }}</span>
+                <span>{{ formatDateTime(entryMeta.created_at) }}</span>
+              </div>
+              <div class="flex flex-wrap justify-between gap-1.5">
+                <span class="font-medium text-slate-500 shrink-0">{{
+                  t("contentEdit.updated")
+                }}</span>
+                <span>{{ formatDateTime(entryMeta.updated_at) }}</span>
+              </div>
+            </div>
+          </details>
+
+          <details v-if="!isNew && contentTypeSchema?.api_enabled" class="card p-5" :open="panels.api" @toggle="rememberPanel('api', $event)">
+            <summary class="card-title cursor-pointer">{{ t("contentEdit.developer") }}</summary>
+            <EntryUrl class="mt-4 text-xs" :url="apiEndpointUrl" :label="t('contentEdit.apiUrl')" />
+          </details>
+        </div>
+      </component>
+
       <div
         v-if="saveError"
-        class="p-3 bg-red-50 text-red-700 rounded-lg text-sm"
+        class="col-span-full p-3 bg-red-50 text-red-700 rounded-lg text-sm"
       >
         {{ saveError }}
       </div>
 
-      <div v-if="!isNew && canDeleteEntry" class="flex justify-end">
+      <div v-if="!isNew && canDeleteEntry" class="col-span-full flex flex-wrap justify-end gap-3">
+        <button v-if="contentTypeSchema?.allow_submissions && auth.user?.role === 'admin' && auth.can('site.manage')" type="button" class="btn-secondary" :disabled="deleting" @click="markSpam">
+          {{ t("spam.mark") }}
+        </button>
         <button
           type="button"
           @click="showDeleteModal = true"
@@ -531,16 +481,6 @@
       :cancel-label="t('unsaved.stay')"
       variant="warning"
       @confirm="confirmLeave"
-    />
-    <ConfirmModal
-      :model-value="pendingPageReset !== ''"
-      :title="t('site.page.resetTitle')"
-      :message="t('site.page.resetEntryMessage')"
-      :confirm-label="t('site.page.reset')"
-      :loading="resettingPage"
-      variant="warning"
-      @update:model-value="(open) => { if (!open) pendingPageReset = '' }"
-      @confirm="resetPage"
     />
     <ConfirmModal
       v-model="showDeleteModal"
@@ -729,6 +669,9 @@
 </template>
 
 <script setup>
+import { fieldLayoutClass } from "../composables/fieldSchemaUtils.js";
+import { collectionLabel } from "../composables/collectionLabel.js";
+import { markSubmissionRead } from "../composables/navigationBadges.js";
 import { useSitePreview } from "../composables/useSitePreview.js";
 import { ADMIN_API_BASE } from "../basePath.js";
 import {
@@ -741,12 +684,12 @@ import {
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Icon } from "@iconify/vue";
+import EntryUrl from "../components/EntryUrl.vue";
 import FieldInput from "../components/FieldInput.vue";
 import BaseField from "../components/BaseField.vue";
 import ConfirmModal from "../components/ConfirmModal.vue";
 import { useUnsavedChangesGuard } from "../composables/useUnsavedChangesGuard.js";
 import { usePermissions } from "../composables/usePermissions.js";
-import PageBuilderCta from "../components/site/PageBuilderCta.vue";
 import SlidePanel from "../components/SlidePanel.vue";
 import SplitButton from "../components/SplitButton.vue";
 import TabNavigation from "../components/TabNavigation.vue";
@@ -815,7 +758,39 @@ async function loadSiblingPages() {
 const route = useRoute();
 const router = useRouter();
 const toast = useToastStore();
-const { t } = useI18n();
+const { t, locale: adminLocale } = useI18n();
+const desktop = window.matchMedia?.("(min-width: 1200px)");
+const wideEditor = ref(desktop?.matches ?? false);
+const entryHeader = ref(null);
+const headerHeight = ref(0);
+let headerObserver;
+onMounted(() => {
+  if (!entryHeader.value || typeof ResizeObserver === "undefined") return;
+  headerObserver = new ResizeObserver(() => { headerHeight.value = entryHeader.value.offsetHeight; });
+  headerObserver.observe(entryHeader.value);
+});
+onBeforeUnmount(() => headerObserver?.disconnect());
+const settingsOpen = ref(false);
+function resizeEditor() {
+  wideEditor.value = desktop.matches;
+  settingsOpen.value = false;
+}
+onMounted(() => desktop?.addEventListener("change", resizeEditor));
+onBeforeUnmount(() => desktop?.removeEventListener("change", resizeEditor));
+
+const panels = ref({ info: false, api: false });
+try {
+  for (const key of Object.keys(panels.value)) {
+    panels.value[key] = localStorage.getItem("entry-editor." + key) === "true";
+  }
+} catch { /* Storage may be disabled. */ }
+
+function rememberPanel(key, event) {
+  panels.value[key] = event.target.open;
+  try {
+    localStorage.setItem("entry-editor." + key, String(event.target.open));
+  } catch { /* Keep the preference for this visit. */ }
+}
 const auth = useAuthStore();
 const { canContent } = usePermissions();
 const apiEndpointStore = useApiEndpointStore();
@@ -855,6 +830,12 @@ const canSaveEntry = computed(() =>
 );
 const isReadOnly = computed(() => !isNew.value && !canUpdateEntry.value);
 const deleteMessage = computed(() => t("contentEdit.entryTrashMessage"));
+const statusColor = computed(() => isScheduled.value ? "bg-blue-500" : ({
+  published: "bg-emerald-500",
+  draft: "bg-amber-500",
+  protected: "bg-violet-500",
+  archived: "bg-slate-400",
+})[form.value.status]);
 const statuses = computed(() =>
   ["draft", "published", "protected", "archived"].map((value) => ({
     value,
@@ -928,11 +909,22 @@ function hasTranslation(loc) {
     fullEntry.value?.publication != null && loc in fullEntry.value.publication
   );
 }
+const languageNames = computed(() => new Intl.DisplayNames([adminLocale.value], { type: "language", fallback: "none" }));
+function entryLanguageName(code) {
+  try {
+    return languageNames.value.of(code) || localeLabel(code);
+  } catch {
+    return localeLabel(code);
+  }
+}
 const localeTabs = computed(() =>
   orderedContentTypeLocales.value.map((loc) => {
     const available = hasTranslation(loc);
     return {
       ...languageTabItem(loc, defaultLocale.value, { defaultLabel: t("contentEdit.default") }),
+      label: entryLanguageName(loc),
+      suffix: "",
+      meta: available ? "" : t("contentEdit.missing"),
       icon: available ? "" : "mdi:plus",
       muted: !available,
       disabled: !available && isReadOnly.value,
@@ -1044,17 +1036,6 @@ function isReadonlyUniversalField(config) {
     currentLocale.value !== "" &&
     currentLocale.value !== defaultLocale.value
   );
-}
-
-function fieldLayoutClass(config) {
-  const width = String(config?.layout?.width ?? "full");
-
-  return {
-    "md:col-span-4": width === "1/3",
-    "md:col-span-6": width === "1/2",
-    "md:col-span-8": width === "2/3",
-    "md:col-span-12": !["1/3", "1/2", "2/3"].includes(width),
-  };
 }
 
 function localeContentSource(loc) {
@@ -1169,7 +1150,7 @@ async function openWebsitePreview() {
   try {
     await fullPreview.open({
       target: "entry", type: collection, entry: isNew.value ? "" : entryId.value, locale: currentLocale.value,
-      entries: canSaveEntry.value ? [{ type: collection, id: isNew.value ? "" : entryId.value, values: payloadForSave() }] : [],
+      entries: canSaveEntry.value ? [{ type: collection, id: isNew.value ? "" : entryId.value, values: { ...payloadForSave(), page_template: pageTemplate.value } }] : [],
     });
   } catch (error) {
     toast.error(error.message);
@@ -1192,7 +1173,7 @@ const templateHint = computed(() => {
   return t("contentEdit.templateUses", { name: templateName(t, applied), reason: reasonLabel(t, applied.reason, applied, contentTypeSchema.value) });
 });
 
-/** The type's page fields and whether this entry has page content of its own in each. */
+/** Localized names for layouts with more than one editable region. */
 const pageFields = computed(() => Object.entries(contentTypeSchema.value?.fields ?? {})
   .filter(([, config]) => config?.type === "page")
   .map(([key, config]) => ({
@@ -1200,7 +1181,6 @@ const pageFields = computed(() => Object.entries(contentTypeSchema.value?.fields
     label: !config.label || config.label === "Page content" || config.label === "site.page.fieldLabel"
       ? t("site.page.fieldLabel")
       : resolveLocalized(config.label, currentLocale.value || defaultLocale.value, defaultLocale.value) || t("site.page.fieldLabel"),
-    customized: (fullEntry.value?.values?.[key]?.nodes?.length ?? 0) > 0,
   })));
 
 /**
@@ -1209,10 +1189,18 @@ const pageFields = computed(() => Object.entries(contentTypeSchema.value?.fields
  */
 const pageAreas = computed(() => {
   const placed = siteLinks.value?.page_fields ?? [];
-  return pageFields.value.filter((field) => placed.includes(field.key));
+  return placed.map(key => pageFields.value.find(field => field.key === key)).filter(Boolean);
 });
 
-// A single action panel follows the selected content area.
+const hasPage = computed(() => !!siteLinks.value?.routed);
+/** A new entry is saved first; its layout then says which area opens. */
+const canEditPage = computed(() => hasPage.value && !isReadOnly.value && !!siteLinks.value?.can_edit_pages && !!(isNew.value ? pageFields.value.length : pageAreas.value.length));
+const canOpenLayout = computed(() => hasPage.value && !isNew.value && !!siteLinks.value?.can_edit_layouts);
+/** As saved: another layout picked here may well have one. */
+const hasNoArea = computed(() => !isNew.value && !pageAreas.value.length && pageTemplate.value === pageTemplateBaseline.value);
+const showsPage = computed(() => canEditPage.value || canOpenLayout.value || templateOptions.value.length > 1);
+
+// The selected content area opens in the builder.
 const selectedPageArea = ref("");
 const activePageArea = computed(() => pageAreas.value.find((field) => field.key === selectedPageArea.value) ?? pageAreas.value[0]);
 
@@ -1223,26 +1211,19 @@ function pageLink(field) {
   };
 }
 
-const pendingPageReset = ref("");
-const resettingPage = ref(false);
-
-/** Back to the layout's default content; the entry's other unsaved edits stay in the form. */
-async function resetPage() {
-  const field = pendingPageReset.value;
-  if (!field || resettingPage.value || !fullEntry.value) return;
-  resettingPage.value = true;
-  try {
-    const res = await api.site.resetPage(collection, fullEntry.value.uid || entryId.value, field, fullEntry.value.revision);
-    fullEntry.value = { ...fullEntry.value, revision: res.data.revision, values: { ...fullEntry.value.values, [field]: null } };
-    // Saving the form while a restored version is shown builds on the live entry.
-    if (liveEntryBeforeRestore.value) liveEntryBeforeRestore.value = { ...liveEntryBeforeRestore.value, revision: res.data.revision };
-    pendingPageReset.value = "";
-    toast.success(t("site.page.resetDone"));
-  } catch (err) {
-    toast.error(err.message);
-  } finally {
-    resettingPage.value = false;
+async function openPage() {
+  if (isNew.value) {
+    if (entryForm.value?.reportValidity()) await handleSave(false, true);
+    return;
   }
+  if (isDirty.value) {
+    if (!entryForm.value?.reportValidity()) return;
+    await handleSave();
+    if (saveError.value || isDirty.value) return;
+    await loadSiteLinks();
+  }
+  if (activePageArea.value) router.push(pageLink(activePageArea.value.key));
+  else toast.error(t("site.page.noBody"));
 }
 
 let siteLinksRequest = 0;
@@ -1250,8 +1231,8 @@ async function loadSiteLinks() {
   const request = ++siteLinksRequest;
   if (isNew.value) {
     try {
-      const status = (await api.site.status()).data;
-      if (request === siteLinksRequest) siteLinks.value = { previewable: !!status?.types?.[collection]?.routed };
+      const status = (await api.site.status({ type: collection })).data;
+      if (request === siteLinksRequest) siteLinks.value = { ...status?.types?.[collection], can_edit_pages: status?.can_edit_pages, previewable: !!status?.types?.[collection]?.routed };
     } catch {
       if (request === siteLinksRequest) siteLinks.value = null;
     }
@@ -1268,7 +1249,7 @@ async function loadSiteLinks() {
 }
 
 watch(
-  () => [entryId.value, currentLocale.value, fullEntry.value?.status, fullEntry.value?.updated_at],
+  () => [entryId.value, currentLocale.value, fullEntry.value?.status, fullEntry.value?.revision],
   loadSiteLinks,
 );
 
@@ -1311,6 +1292,9 @@ onMounted(async () => {
     try {
       const res = await api.content.get(collection, entryId.value);
       const entry = res.data;
+      if (contentTypeSchema.value?.allow_submissions && entry.author_id == null) {
+        markSubmissionRead(auth.user?.id, collection, entry.uid);
+      }
       fullEntry.value = entry;
       entryMeta.value = {
         created_at: entry.created_at ?? null,
@@ -1364,7 +1348,7 @@ function saveDraft() {
   if (entryForm.value?.reportValidity()) handleSave();
 }
 
-async function handleSave(publish = false) {
+async function handleSave(publish = false, editPage = false) {
   if (!canSaveEntry.value || saving.value) return;
   const values = cloneLocaleValue(form.value);
   if (publish) values.status = "published";
@@ -1376,13 +1360,17 @@ async function handleSave(publish = false) {
     if (isNew.value) {
       const res = await api.content.create(collection, {
         ...payloadForSave(values),
+        ...(pageTemplate.value ? { page_template: pageTemplate.value } : {}),
         ...(contentTypeSchema.value?.hierarchical ? { parent: parentUid.value } : {}),
       });
+      pageTemplateBaseline.value = pageTemplate.value;
       parentBaseline.value = parentUid.value;
       toast.success(t("contentEdit.entryCreated"));
       form.value.status = values.status;
       newEntryBaseline.value = cloneLocaleValue(form.value);
-      router.push(`/content/${collection}/${res.data.uid || res.data.id}`);
+      const id = res.data.uid || res.data.id;
+      const back = `/content/${collection}/${id}`;
+      router.push(editPage ? { path: `/page-builder/builder/page/${collection}/${id}`, query: { back } } : back);
     } else {
       const drafts = { ...localeDrafts.value, [currentLocale.value]: { form: values, resets: [...resetFields.value] } };
       let latest = liveEntryBeforeRestore.value ?? fullEntry.value;
@@ -1434,6 +1422,9 @@ async function handleSave(publish = false) {
   } catch (err) {
     saveError.value = errorMessage(err);
     fieldErrors.value = err.fields ?? {};
+    if (!wideEditor.value && ["status", "published_at", "author_id"].some(key => fieldErrors.value[key])) {
+      settingsOpen.value = true;
+    }
     toast.error(saveError.value);
   } finally {
     saving.value = false;
@@ -1663,6 +1654,20 @@ function formatRevVal(v) {
   if (typeof v === "object") return "{…}";
   const s = String(v);
   return s.length > 35 ? s.slice(0, 35) + "…" : s;
+}
+
+async function markSpam() {
+  if (!window.confirm(t("spam.markConfirm"))) return;
+  deleting.value = true;
+  try {
+    await api.site.moderateFormSpam({ action: "mark", id: entryId.value, type: collection });
+    bypassLeaveGuard();
+    router.push(backLink.value);
+  } catch (error) {
+    toast.error(error.message);
+  } finally {
+    deleting.value = false;
+  }
 }
 
 async function handleDelete() {

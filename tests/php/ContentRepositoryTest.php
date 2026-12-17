@@ -465,3 +465,15 @@ test('legacy root body and data keys are dropped when the schema does not define
     assert_false(array_key_exists('body', $entry));
     assert_false(array_key_exists('data', $entry));
 });
+
+test('admin content visibility is applied before totals and pagination', function (): void {
+    comet_content_test_save_posts_schema();
+    $repo = comet_content_test_repository();
+    foreach (['A', 'B', 'C'] as $title) {
+        $repo->save('posts', ['title' => $title], comet_content_test_user());
+    }
+    $result = $repo->query('posts', ['sort' => 'title', 'limit' => 1], true,
+        visible: static fn(array $entry): bool => $entry['title'] !== 'A');
+    assert_same(2, $result['meta']['total']);
+    assert_same('B', $result['data'][0]['title']);
+});

@@ -404,3 +404,83 @@ test('areas list where templates show them, and only unplaced ones can be delete
     assert_false(isset((new ContentTypeRepository())->find('blog')['fields']['design']));
     assert_throws(\CometCMS\Core\ValidationException::class, static fn() => $site->deleteArea('blog', 'design'));
 });
+
+test('managed page bodies keep shared fields, copy starter sections once and survive layout changes', function (): void {
+    $types = new ContentTypeRepository();
+    $types->save(['name' => 'pages', 'fields' => ['page_body' => ['type' => 'text']]]);
+    $site = new SiteRepository();
+    $site->saveSettings(['initialize_page_bodies' => true, 'routes' => ['pages' => ['enabled' => true]]]);
+    $layout = $site->layout('pages', 'detail');
+    assert_same(['section', 'page_content'], array_column($layout, 'kind'));
+    assert_same('page_body_2', $layout[1]['props']['field']);
+    assert_same('text', $types->find('pages')['fields']['page_body']['type']);
+    $layout[1]['children'] = [comet_page_test_section('first', [comet_page_test_heading('title', 'First')])];
+    $site->saveLayout('pages', 'detail', $layout);
+    $alt = $site->createTemplate('pages', 'detail', 'Landing', '', ['manual' => true, 'header' => 'none']);
+    $layout[1]['children'] = [comet_page_test_section('second', [comet_page_test_heading('title', 'Second')])];
+    $site->saveLayout('pages', 'detail', $layout);
+    $content = ContentRepository::make();
+    $user = comet_site_test_user();
+    $page = $content->save('pages', ['title' => 'One', 'page_template' => $alt['id']], $user);
+    $body = $page['page_body_2'];
+    assert_true($body['owned']);
+    assert_true(str_contains(json_encode($body), 'First'));
+    assert_true($body['nodes'][0]['id'] !== 'firsts');
+    $other = $content->save('pages', ['title' => 'Two'], $user);
+    assert_true(str_contains(json_encode($other['page_body_2']), 'Second'));
+    $page = $content->save('pages', ['page_template' => 'default'], $user, $page['id']);
+    assert_same($body, $page['page_body_2']);
+    $empty = $content->savePage('pages', $page['id'], 'page_body_2', [], $user);
+    assert_true(LayoutSchema::hasPageContent($empty['page_body_2']));
+    assert_same([], LayoutSchema::pageNodes($empty['page_body_2']));
+    $restored = $content->savePage('pages', $page['id'], 'page_body_2', null, $user);
+    assert_true(str_contains(json_encode($restored['page_body_2']), 'Second'));
+});
+
+test('managed page layouts add an editable body to a copy without changing a saved shared layout', function (): void {
+    $site = comet_site_test_setup();
+    $shared = $site->saveLayout('blog', 'detail', [comet_page_test_section('shared', [])]);
+    $new = $site->createTemplate('blog', 'detail', 'Alternative', '', ['manual' => true]);
+    assert_same($shared, $site->layout('blog', 'detail'));
+    assert_same(['page_body'], array_keys(LayoutSchema::pagePlaces($site->layout('blog', 'detail', $new['id']))));
+    assert_same('default', SiteRepository::resolveTemplate($site->templates('blog', 'detail'), [])['template']['id']);
+});
+
+test('managed page editing modes protect structure and allow reusable sections', function (): void {
+    $site = comet_page_test_setup();
+    $layout = comet_page_test_layout();
+    $place = LayoutSchema::pagePlaces($layout)['design'];
+    $place['props']['editing'] = 'structured';
+    $place['props']['content_mode'] = 'starter';
+    $site->saveLayout('blog', 'detail', [$place]);
+    $content = ContentRepository::make();
+    $user = comet_site_test_user();
+    $page = $content->save('blog', ['title' => 'Fixed'], $user);
+    $nodes = $page['design']['nodes'];
+    $nodes[0]['children'][0]['children'][0]['children'][0]['props']['text'] = 'Revised';
+    $content->savePage('blog', $page['id'], 'design', $nodes, $user);
+    assert_throws(\CometCMS\Core\ValidationException::class, fn() => $content->savePage('blog', $page['id'], 'design', [], $user));
+    $nodes[0]['style']['padding_top'] = 'lg';
+    assert_throws(\CometCMS\Core\ValidationException::class, fn() => $content->save('blog', ['design' => $nodes], $user, $page['id']));
+    $place['props']['editing'] = 'flexible';
+    $site->saveLayout('blog', 'detail', [$place]);
+    $component = $site->createComponent('Banner', [comet_page_test_section('banner', [])]);
+    $instance = LayoutSchema::node('component', ['component' => $component['id']]);
+    $content->savePage('blog', $page['id'], 'design', [$instance], $user);
+    assert_throws(\CometCMS\Core\ValidationException::class, fn() => $content->savePage('blog', $page['id'], 'design', $nodes, $user));
+});
+
+test('managed page preview exposes shared field shortcuts only to the editor', function (): void {
+    $site = comet_page_test_setup();
+    $site->saveLayout('blog', 'detail', [comet_page_test_section('frame', [
+        ['id' => 'bound', 'kind' => 'heading', 'props' => ['text' => \CometCMS\Site\SmartValue::reference('title')]],
+        ['id' => 'body', 'kind' => 'page_content', 'props' => ['field' => 'design']],
+    ])]);
+    $ctx = comet_site_test_context($site);
+    $ctx->preview = $ctx->annotate = true;
+    $ctx->pageDraft = ['field' => 'design', 'nodes' => []];
+    $preview = (new PageRenderer($ctx))->pagePreview($site->types()['blog'], $ctx->findEntry('blog', 'hello', true), 'design');
+    assert_true(str_contains($preview, 'data-entry-fields="title"'));
+    assert_false(str_contains($preview, 'data-node="bound"'));
+    assert_false(str_contains(comet_site_test_get('/blog/hello')['body'], 'data-entry-fields'));
+});

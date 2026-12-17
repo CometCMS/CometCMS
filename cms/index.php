@@ -226,6 +226,7 @@ $routes = [
 
     // ── Roles ─────────────────────────────────────────────────────────────
     ['GET',    '#^/admin/api/roles$#',                              [RolesController::class, 'index']],
+    ['POST',   '#^/admin/api/roles/inspect$#',                      [RolesController::class, 'inspect']],
     ['POST',   '#^/admin/api/roles$#',                              [RolesController::class, 'store']],
     ['PUT',    '#^/admin/api/roles/(' . SEG . ')$#',               [RolesController::class, 'update']],
     ['DELETE', '#^/admin/api/roles/(' . SEG . ')$#',               [RolesController::class, 'destroy']],
@@ -282,6 +283,7 @@ $routes = [
     ['PUT',    '#^/admin/api/site/menus$#',                                   [AdminSiteController::class, 'updateMenus']],
     ['PUT',    '#^/admin/api/site/templates$#',                               [AdminSiteController::class, 'updateTemplates']],
     ['POST',   '#^/admin/api/site/templates/(' . SEG . ')/(' . SEG . ')$#', [AdminSiteController::class, 'createTemplate']],
+    ['GET',    '#^/admin/api/site/templates/(' . SEG . ')/(' . SEG . ')/usage$#', [AdminSiteController::class, 'templateUsage']],
     ['POST',   '#^/admin/api/site/preview-snapshots$#', [AdminSiteController::class, 'createPreview']],
     ['GET',    '#^/admin/api/site/preview-search$#', [AdminSiteController::class, 'previewSearch']],
     ['POST',   '#^/admin/api/site/preview$#',                                 [AdminSiteController::class, 'preview']],
@@ -314,6 +316,8 @@ $routes = [
     ['GET',    '#^/admin/api/site/components/(' . SEG . ')/revisions$#',      [AdminSiteController::class, 'componentRevisions']],
     ['GET',    '#^/admin/api/site/components/(' . SEG . ')/revisions/(' . SEG . ')$#', [AdminSiteController::class, 'componentRevision']],
     ['POST',   '#^/admin/api/site/components/(' . SEG . ')/revisions/(' . SEG . ')/restore$#', [AdminSiteController::class, 'restoreComponentRevision']],
+    ['GET',    '#^/admin/api/site/form-spam$#',                              [AdminSiteController::class, 'formSpam']],
+    ['POST',   '#^/admin/api/site/form-spam$#',                              [AdminSiteController::class, 'moderateFormSpam']],
     ['GET',    '#^/admin/api/site/forms$#',                                   [AdminSiteController::class, 'forms']],
     ['GET',    '#^/admin/site-preview$#', [AdminSiteController::class, 'previewSite']],
     ['GET',    '#^/admin/site-preview/(' . SEG . ')$#',                       [AdminSiteController::class, 'previewIndex']],

@@ -12,7 +12,7 @@
         >
           <Icon :icon="fieldTypeIcon(sub.type)" class="h-3.5 w-3.5" />
         </span>
-        <div class="flex-1 grid grid-cols-3 gap-2">
+        <div class="min-w-0 flex-1 grid gap-2">
           <div>
             <label :for="`${idPrefix}-${si}-key`" class="text-xs text-slate-400 block mb-0.5">{{ t("fieldConfig.key") }}</label>
             <input
@@ -36,7 +36,6 @@
             />
           </div>
           <div class="flex flex-col justify-end">
-            <span class="text-xs text-slate-400 block mb-0.5" aria-hidden="true">&nbsp;</span>
             <label class="inline-flex items-center gap-2 h-[38px]">
               <input
                 type="checkbox"
@@ -61,23 +60,23 @@
       <FieldConfigSelect
         v-if="sub.type === 'select'"
         :field="sub"
-        class="mt-2 pl-9"
+        class="mt-2"
       />
       <FieldConfigRelation
         v-if="sub.type === 'relation'"
         :field="sub"
         :content-types="contentTypes"
-        class="mt-2 pl-9"
+        class="mt-2"
       />
       <FieldConfigRange
         v-if="sub.type === 'range'"
         :field="sub"
-        class="mt-2 pl-9"
+        class="mt-2"
       />
       <FieldConfigMedia
         v-if="sub.type === 'media'"
         :field="sub"
-        class="mt-2 pl-9"
+        class="mt-2"
       />
     </div>
     <button

@@ -67,6 +67,7 @@ final class FormCaptcha
         }
 
         return '<div class="c-form-captcha" data-form-captcha="' . Security::e($provider) . '"'
+            . (!empty($form['spam']['adaptive']) ? ' data-adaptive hidden' : '')
             . ' data-sitekey="' . Security::e($this->configuration($provider)['site_key']) . '"'
             . ' data-action="' . Security::e(self::action($form)) . '"'
             . ' data-prompt="' . Security::e(Messages::get('captcha_required', $locale)) . '"'

@@ -1,47 +1,142 @@
-import { createSSRApp } from 'vue'
-import { renderToString } from 'vue/server-renderer'
-import { describe, expect, it, vi } from 'vitest'
-import PermissionGrantsEditor from './PermissionGrantsEditor.vue'
-import { PERMISSION_ACTIONS, PERMISSION_AREAS } from '../composables/permissionLabels.js'
+import { createSSRApp } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { describe, expect, it } from "vitest";
+import PermissionGrantsEditor from "./PermissionGrantsEditor.vue";
+import { PERMISSION_ACTIONS } from "../composables/permissionLabels.js";
+import {
+  access,
+  actions,
+  difference,
+  levels,
+  setAction,
+  setLevel,
+  summary,
+  template,
+} from "../composables/roleAccess.js";
 
-vi.mock('../stores/contentTypes.js', () => ({
-  useContentTypesStore: () => ({ list: [], fetch: vi.fn() }),
-}))
+const rule = (actions, resources, extra = {}) => ({
+  effect: "allow",
+  actions,
+  resources,
+  ...extra,
+});
+describe("permission editor", () => {
+  it("renders existing permissions without rewriting the draft", async () => {
+    const grants = template("editor");
+    const html = await renderToString(
+      createSSRApp(PermissionGrantsEditor, { modelValue: grants }),
+    );
+    expect(html).toContain("Default access");
+    expect(html).toContain("All rules");
+    expect(grants).toEqual(template("editor"));
+  });
+  it("covers the entire catalog and round trips all presets", () => {
+    expect(Object.values(actions).flat().sort()).toEqual(
+      Object.values(PERMISSION_ACTIONS).flat().sort(),
+    );
+    for (const [domain, options] of Object.entries(actions)) {
+      expect(options.length).toBeGreaterThan(0);
+      for (const name of Object.keys(levels(domain))) {
+        const resource = ["content", "media", "schema"].includes(domain)
+          ? domain + ":*"
+          : "*";
+        expect(
+          summary(setLevel([], domain, resource, name), domain),
+          domain + " " + name,
+        ).toBe(name);
+      }
+    }
+  });
+  it("preserves mixed areas, multiple resources, conditions and denials", () => {
+    const original = [
+      rule(
+        ["content.update", "content.read"],
+        ["content:posts:*", "content:news:*"],
+        { conditions: { own: true }, fields: ["title"] },
+      ),
+      rule(["content.delete"], ["content:*"], { effect: "deny" }),
+      rule(["media.upload"], ["media:*"], { conditions: { locales: ["de"] } }),
+    ];
+    const changed = setAction(
+      original,
+      "content",
+      "content:posts:*",
+      "content.update",
+      false,
+    );
+    expect(difference(original, changed)).toEqual([
+      {
+        action: "content.update",
+        resource: "content:posts:*",
+        effect: "allow",
+        conditions: { own: true },
+        fields: ["title"],
+      },
+    ]);
+    expect(difference(changed, original)).toEqual([]);
+    expect(changed.slice(-2)).toEqual(original.slice(-2));
+    const mixed = rule(["profile.read", "site.pages"], ["*"]);
+    expect(setLevel([mixed], "site", "*", "none")).toEqual([
+      rule(["profile.read"], ["*"]),
+    ]);
+  });
+  it("reduces inherited edit rights and can reset the override", () => {
+    const base = setLevel([], "content", "content:*", "edit");
+    const scope = "workspace:main:content:posts:*";
+    const reduced = setLevel(base, "content", scope, "read");
+    expect(
+      reduced.some(
+        (g) => g.effect === "deny" && g.actions.includes("content.update"),
+      ),
+    ).toBe(true);
+    expect(access(reduced, "content", scope).level).toBe("read");
+    expect(
+      access(reduced, "content", "workspace:other:content:posts:*").level,
+    ).toBe("edit");
+    expect(setLevel(reduced, "content", scope, "inherit")).toEqual(base);
+    expect(setLevel(base, "content", scope, "contribute")).toBe(base);
+  });
+  it("protects conflicting, wildcard and conditional grants", () => {
+    for (const grants of [
+      [rule(["content.*"], ["content:*"])],
+      [
+        rule(["content.read"], ["content:*"], {
+          conditions: { status: ["draft"] },
+        }),
+      ],
+      [
+        rule(["content.read"], ["content:*"]),
+        rule(["content.read"], ["content:*"], { effect: "deny" }),
+      ],
+    ]) {
+      expect(setLevel(grants, "content", "content:*", "full")).toBe(grants);
+    }
+  });
+  it("does not silently remove inherited site permissions or grant unrestricted editing to contributors", () => {
+    const site = [rule(["site.manage"], ["*"])];
+    expect(access(site, "site", "*").state["site.pages"].implied).toBe(true);
+    expect(
+      setAction(site, "site", "*", "site.pages", false).at(-1).effect,
+    ).toBe("deny");
+    const author = template("author");
+    expect(
+      author.find((g) => g.actions.includes("content.update")).conditions,
+    ).toEqual({ own: true });
+    expect(author.flatMap((g) => g.actions)).not.toContain("content.publish");
+  });
+});
 
-async function createEditor() {
-  let editor
-  const changes = []
-  const app = createSSRApp(PermissionGrantsEditor, {
-    modelValue: [],
-    'onUpdate:modelValue': (grants) => changes.push(grants),
-  })
-  app.mixin({
-    created() {
-      if (this.$.type.__name === 'PermissionGrantsEditor') editor = this.$.setupState
-    },
-  })
-  await renderToString(app)
-  return { editor, changes }
-}
-
-describe('permission category selection', () => {
-  it('includes every action, including website management, when all categories are selected', async () => {
-    const { editor, changes } = await createEditor()
-    for (const area of PERMISSION_AREAS) editor.toggleAreaAllGrants(area)
-
-    const grants = changes.at(-1)
-    expect(grants.flatMap((grant) => grant.actions)).toEqual(Object.values(PERMISSION_ACTIONS).flat())
-    expect(grants).toContainEqual({ effect: 'allow', actions: ['site.manage', 'site.design', 'site.layouts', 'site.pages'], resources: ['*'] })
-  })
-
-  it('can deselect website management without removing other categories', async () => {
-    const { editor, changes } = await createEditor()
-    editor.toggleAreaAllGrants('media')
-    editor.toggleAreaAllGrants('site')
-    editor.toggleAreaAllGrants('site')
-
-    expect(changes.at(-1)).toEqual([
-      { effect: 'allow', actions: PERMISSION_ACTIONS.media, resources: ['media:*'] },
-    ])
-  })
-})
+it("scopes templates explicitly and allows additional access on individual types", () => {
+  const author = template("author", "news");
+  expect(
+    access(author, "content", "workspace:news:content:stories:*").level,
+  ).toBe("contribute");
+  expect(
+    access(author, "content", "workspace:other:content:stories:*").level,
+  ).toBe("none");
+  const base = setLevel([], "content", "workspace:news:content:*", "read");
+  const posts = "workspace:news:content:posts:*";
+  expect(
+    access(setLevel(base, "content", posts, "edit"), "content", posts).level,
+  ).toBe("edit");
+});

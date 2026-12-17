@@ -59,6 +59,7 @@ const props = defineProps({
   description: { type: String, default: "" },
   icon: { type: String, default: "mdi:file-document-outline" },
   /** The editor offers the entry fields panel for this page. */
+  panels: { type: Array, default: null },
   withFields: { type: Boolean, default: false },
 });
 defineEmits(["open-panel", "open-guide"]);
@@ -70,5 +71,5 @@ const actions = computed(() => [
   ...(props.withFields ? [{ key: "fields", panel: "fields", icon: "mdi:file-document-edit-outline" }] : []),
   { key: "outline", panel: "outline", icon: "mdi:file-tree-outline" },
   { key: "design", panel: "design", icon: "mdi:palette-outline" },
-]);
+].filter(action => !props.panels || props.panels.includes(action.panel)));
 </script>

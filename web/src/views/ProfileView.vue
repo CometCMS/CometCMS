@@ -4,7 +4,7 @@
 
     <div class="space-y-6">
       <!-- Avatar -->
-      <div class="card p-6">
+      <div id="profile-picture" class="card scroll-mt-24 p-6">
         <h2 class="card-title mb-4">
           {{ t("profile.picture.title") }}
         </h2>
@@ -65,7 +65,7 @@
               placeholder="you@example.com"
             />
           </div>
-          <div>
+          <div id="profile-color-mode" class="scroll-mt-24">
             <div id="profile-color-mode-label" class="form-label">{{ t("profile.colorMode") }}</div>
             <div class="max-w-xs" role="group" aria-labelledby="profile-color-mode-label">
               <SegmentedControl
@@ -74,7 +74,7 @@
               />
             </div>
           </div>
-          <div>
+          <div id="profile-theme" class="scroll-mt-24">
             <div id="profile-theme-label" class="form-label">{{ t("profile.theme") }}</div>
             <div role="group" aria-labelledby="profile-theme-label" class="flex items-center gap-3">
               <div class="flex gap-2">
@@ -143,7 +143,7 @@
       </div>
 
       <!-- Password change -->
-      <div class="card p-6">
+      <div id="profile-password" class="card scroll-mt-24 p-6">
         <h2 class="card-title mb-4">
           {{ t("profile.password.title") }}
         </h2>
@@ -215,6 +215,7 @@ import ToggleSwitch from "../components/ToggleSwitch.vue";
 import { api } from "../api/index.js";
 import { useAuthStore } from "../stores/auth.js";
 import { useToastStore } from "../stores/toast.js";
+import { useHashTarget } from "../composables/useHashTarget.js";
 import { useApiEndpointStore } from "../stores/apiEndpoint.js";
 import SegmentedControl from "../components/site/SegmentedControl.vue";
 import { applyTheme, DEFAULT_MODE, DEFAULT_THEME, MODES, THEMES } from "../theme.js";
@@ -240,6 +241,7 @@ const auth = useAuthStore();
 const toast = useToastStore();
 const apiEndpointStore = useApiEndpointStore();
 const { languageOptions, t } = useI18n();
+useHashTarget();
 const apiEndpointOwner = "profile";
 const canManageApiTokens = computed(
   () =>

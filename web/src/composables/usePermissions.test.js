@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { setActiveWorkspace } from '../api/index.js'
 import { useAuthStore } from '../stores/auth.js'
 import { usePermissions } from './usePermissions.js'
 
@@ -45,4 +46,23 @@ describe('usePermissions', () => {
     expect(canMedia('media.update', 'other')).toBe(false)
     expect(canAnyMedia('media.delete')).toBe(false)
   })
+})
+
+it('checks scoped denials before allowing a broader resource alias', () => {
+  setActivePinia(createPinia())
+  setActiveWorkspace('news')
+  try {
+    const { canContent, canMedia, canSchema } = signInWith([
+      { effect: 'allow', actions: ['content.update', 'media.update', 'schema.update'], resources: ['*'] },
+      { effect: 'deny', actions: ['content.update', 'media.update', 'schema.update'], resources: ['workspace:news:content:posts:*', 'workspace:news:media:category:logos', 'workspace:news:schema:posts'] },
+    ])
+    expect(canContent('content.update', 'posts')).toBe(false)
+    expect(canContent('content.update', 'pages')).toBe(true)
+    expect(canMedia('media.update', 'logos')).toBe(false)
+    expect(canSchema('schema.update', 'posts')).toBe(false)
+    setActiveWorkspace('other')
+    expect(canContent('content.update', 'posts')).toBe(true)
+  } finally {
+    setActiveWorkspace('')
+  }
 })

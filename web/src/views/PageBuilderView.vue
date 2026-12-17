@@ -3,11 +3,11 @@
     <div class="editor-sticky-header flex flex-wrap items-center gap-3">
       <!-- The minimum width wraps the actions below the title on phones. -->
       <div class="min-w-[min(100%,18rem)] flex-1">
-        <h1 class="page-title">{{ t("site.title") }}</h1>
-        <p class="mt-0.5 text-sm text-slate-500">{{ t("site.description") }}</p>
+        <h1 class="page-title">{{ t(activeTab === "menus" ? "site.tab.menus" : "site.title") }}</h1>
+        <p class="mt-0.5 text-sm text-slate-500">{{ t(activeTab === "menus" ? "site.navigationDescription" : "site.description") }}</p>
       </div>
 
-      <router-link v-if="site.data && canEditLayouts" :to="builderLink" class="btn-secondary">
+      <router-link v-if="activeTab !== 'menus' && site.data && canEditLayouts" :to="builderLink" class="btn-secondary">
         <Icon icon="mdi:view-dashboard-edit-outline" class="h-4 w-4" />
         {{ t("site.builderCta.open") }}
       </router-link>
@@ -45,19 +45,19 @@
         </ul>
       </div>
 
+      <LanguageTabs v-if="activeTab === 'menus'" class="mb-6" />
       <TabNavigation
+        v-else
         class="mb-6"
         :items="tabs"
         :model-value="activeTab"
         :aria-label="t('site.navigation')"
-      >
-        <template v-if="activeTab === 'menus'" #end><LanguageTabs /></template>
-      </TabNavigation>
+      />
 
       <div v-if="activeTab === 'design'" class="grid items-start gap-6 lg:grid-cols-2">
         <div class="min-w-0 space-y-4">
-          <SiteDesignPanel layout="page" />
-          <div class="card overflow-hidden">
+          <SiteDesignPanel ref="designPanel" layout="page" />
+          <div id="design-css" class="card scroll-mt-24 overflow-hidden">
             <button
               type="button"
               class="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-500"
@@ -85,7 +85,7 @@
         </div>
         <FontLibrary layout="page" />
       </section>
-      <SiteMenusPanel v-else-if="activeTab === 'menus'" />
+      <SiteMenusPanel v-else-if="activeTab === 'menus'" :menu="typeof route.query.menu === 'string' ? route.query.menu : ''" />
       <p v-else class="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">{{ t("site.noAccess") }}</p>
     </template>
 
@@ -116,6 +116,7 @@ import SiteMenusPanel from "../components/site/SiteMenusPanel.vue";
 import SiteComponentsPanel from "../components/site/SiteComponentsPanel.vue";
 import SiteTemplatesPanel from "../components/site/SiteTemplatesPanel.vue";
 import FontLibrary from "../components/site/FontLibrary.vue";
+import { useHashTarget } from "../composables/useHashTarget.js";
 import { useUnsavedChangesGuard } from "../composables/useUnsavedChangesGuard.js";
 import { useSiteStore } from "../stores/site.js";
 import { useAuthStore } from "../stores/auth.js";
@@ -129,6 +130,14 @@ const auth = useAuthStore();
 const toast = useToastStore();
 const { t } = useI18n();
 const cssEditorOpen = ref(false);
+const designPanel = ref(null);
+useHashTarget({
+  ready: () => site.draft,
+  reveal: (id) => {
+    if (id === "design-css") cssEditorOpen.value = true;
+    else designPanel.value?.openGroup(id.replace("design-", ""));
+  },
+});
 provideLanguageSwitcher();
 /** Design and fonts belong to the global design, menus to managing the website; templates and components to editing layouts. */
 const canManage = computed(() => auth.can("site.manage"));
@@ -153,13 +162,15 @@ const { leavePromptOpen, confirmLeave } = useUnsavedChangesGuard(isDirty);
 
 const tabs = computed(() => [
   canDesign.value && { value: "design", label: t("site.builder.designSettings"), icon: "mdi:palette-outline", to: "/page-builder/design" },
-  canEditLayouts.value && { value: "templates", label: t("site.templates.title"), icon: "mdi:page-layout-header-footer", to: "/page-builder/templates" },
-  canManage.value && { value: "menus", label: t("site.tab.menus"), icon: "mdi:menu", to: "/page-builder/menus" },
-  canEditLayouts.value && { value: "components", label: t("site.component.group"), icon: "mdi:puzzle-outline", to: "/page-builder/components" },
   canDesign.value && { value: "fonts", label: t("site.tab.fonts"), icon: "mdi:format-font", to: "/page-builder/fonts" },
+  canEditLayouts.value && { value: "templates", label: t("site.templates.title"), icon: "mdi:page-layout-header-footer", to: "/page-builder/templates" },
+  canEditLayouts.value && { value: "components", label: t("site.component.group"), icon: "mdi:puzzle-outline", to: "/page-builder/components" },
 ].filter(Boolean));
 // Only the tabs this user may open; a tab they may not falls back to the first.
-const activeTab = computed(() => tabs.value.find((tab) => tab.value === route.params.tab)?.value ?? tabs.value[0]?.value ?? "");
+const activeTab = computed(() => {
+  if (canManage.value && (route.params.tab === "menus" || !tabs.value.length)) return "menus";
+  return tabs.value.find((tab) => tab.value === route.params.tab)?.value ?? tabs.value[0]?.value ?? "";
+});
 
 async function save() {
   try {

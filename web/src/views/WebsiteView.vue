@@ -4,7 +4,7 @@
       <!-- The minimum width wraps the actions below the title on phones. -->
       <div class="min-w-[min(100%,18rem)] flex-1">
         <div class="flex items-center gap-2">
-          <h1 class="page-title">{{ showsWorkspaces ? t("workspaces.title") : t("website.title") }}</h1>
+          <h1 class="page-title">{{ t(showsWorkspaces ? "workspaces.title" : activeTab === "extensions" ? "site.extensions.title" : "website.title") }}</h1>
           <span
             v-if="site.data && editsSite"
             class="badge badge-dot"
@@ -14,7 +14,7 @@
             {{ !site.data.settings.enabled ? t("site.status.off") : site.data.settings.maintenance ? t("site.status.maintenance") : t("site.status.live") }}
           </span>
         </div>
-        <p class="mt-0.5 text-sm text-slate-500">{{ t(showsWorkspaces ? "workspaces.description" : "website.description") }}</p>
+        <p v-if="activeTab !== 'extensions'" class="mt-0.5 text-sm text-slate-500">{{ t(showsWorkspaces ? "workspaces.description" : "website.description") }}</p>
       </div>
 
       <a
@@ -43,7 +43,7 @@
     </div>
 
     <TabNavigation
-      v-if="!showsWorkspaces && tabs.length > 1"
+      v-if="!showsWorkspaces && activeTab !== 'extensions' && tabs.length > 1"
       class="mb-6"
       :items="tabs"
       :model-value="activeTab"
@@ -109,7 +109,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import { Icon } from "@iconify/vue";
 import ConfirmModal from "../components/ConfirmModal.vue";
@@ -121,6 +121,7 @@ import SiteGeneralPanel from "../components/site/SiteGeneralPanel.vue";
 import SiteSeoPanel from "../components/site/SiteSeoPanel.vue";
 import SiteFormsPanel from "../components/site/SiteFormsPanel.vue";
 import ExtensionLibrary from "../components/site/ExtensionLibrary.vue";
+import { useHashTarget } from "../composables/useHashTarget.js";
 import { useUnsavedChangesGuard } from "../composables/useUnsavedChangesGuard.js";
 import { useAuthStore } from "../stores/auth.js";
 import { useContentTypesStore } from "../stores/contentTypes.js";
@@ -150,16 +151,15 @@ const tabs = computed(() =>
         ...(site.data?.types?.some((type) => type.allow_submissions)
           ? [{ value: "forms", label: t("website.tab.forms"), icon: "mdi:form-select", to: "/website/forms" }]
           : []),
-        { value: "extensions", label: t("site.extensions.title"), icon: "mdi:puzzle-outline", to: "/website/extensions" },
       ]
     : [],
 );
-/** Workspaces span more than the website, so they get their own page here (Administration in the sidebar). */
+/** Workspaces span more than the website, so they get their own page here. */
 const showsWorkspaces = computed(
   () => auth.can("workspaces.manage") && (route.params.tab === "workspaces" || !auth.can("site.manage")),
 );
 const activeTab = computed(() =>
-  tabs.value.some((tab) => tab.value === route.params.tab) ? route.params.tab : "general",
+  (auth.can("site.manage") && route.params.tab === "extensions") || tabs.value.some((tab) => tab.value === route.params.tab) ? route.params.tab : "general",
 );
 const editsSite = computed(() => !showsWorkspaces.value && auth.can("site.manage"));
 
@@ -207,17 +207,8 @@ watch(
   { immediate: true },
 );
 
-// Links like "Choose homepage" jump to the homepage card once it is rendered.
-watch(
-  () => route.hash === "#homepage" && activeTab.value === "general" && !!site.draft,
-  async (ready) => {
-    if (!ready) return;
-    await nextTick();
-    document.getElementById("homepage")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    document.getElementById("site-home-type")?.focus({ preventScroll: true });
-  },
-  { immediate: true },
-);
+// Links like "Choose homepage" and the command palette jump to one setting once it is rendered.
+useHashTarget({ ready: () => editsSite.value && site.draft });
 
 onMounted(() => {
   window.addEventListener("keydown", onKeydown);

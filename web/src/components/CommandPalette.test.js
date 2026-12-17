@@ -2,10 +2,19 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createRenderer, nextTick, ssrContextKey } from 'vue'
 import CommandPalette from './CommandPalette.vue'
 
-const { list, push } = vi.hoisted(() => ({ list: vi.fn(), push: vi.fn() }))
+const { list, push, loadNames } = vi.hoisted(() => ({ list: vi.fn(), push: vi.fn(), loadNames: vi.fn() }))
 vi.mock('../api/index.js', () => ({ api: { content: { list } } }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
 vi.mock('../stores/auth.js', () => ({ useAuthStore: () => ({ can: () => false }) }))
+vi.mock('../composables/useSiteSearch.js', async () => {
+  const { ref } = await import('vue')
+  return {
+    useSiteSearch: () => ({
+      settingItems: ref([{ id: 'setting:maintenance', label: 'Wartungsmodus', hint: 'Website', keywords: 'Maintenance mode pages', to: { path: '/website/general', hash: '#maintenance' } }]),
+      siteItems: ref([]), load: loadNames, reset: () => {},
+    }),
+  }
+})
 vi.mock('../composables/useDialogFocus.js', () => ({ useDialogFocus: () => {} }))
 vi.mock('../composables/useNavigation.js', async () => {
   const { ref } = await import('vue')
@@ -55,4 +64,19 @@ it.each([
   expect(result.label).toBe('About us')
   state.choose(result)
   expect(push).toHaveBeenCalledWith(`/content/pages/${entry.uid || entry.id}`)
+})
+
+it('finds settings by any of their words in any order, only once something is typed', async () => {
+  expect(state.results.value.some((item) => item.id === 'setting:maintenance')).toBe(false)
+
+  state.query.value = 'pages maintenance'
+  await nextTick()
+  const result = state.results.value.find((item) => item.id === 'setting:maintenance')
+  expect(loadNames).toHaveBeenCalledOnce()
+  state.choose(result)
+  expect(push).toHaveBeenCalledWith({ path: '/website/general', hash: '#maintenance', force: true })
+
+  state.query.value = 'pages unrelated'
+  await nextTick()
+  expect(state.results.value.some((item) => item.id === 'setting:maintenance')).toBe(false)
 })

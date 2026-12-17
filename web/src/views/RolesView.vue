@@ -1,291 +1,544 @@
 <template>
   <div>
-    <PageHeader :title="t('app.nav.usersRoles')" :description="t('roles.description')">
-      <template #actions>
-        <button
-          v-if="auth.can('roles.create')"
-          type="button"
-          @click="openCreate"
-          class="btn-primary"
-        >
-          <Icon icon="mdi:plus" class="h-4 w-4" />
-          {{ t("roles.new") }}
-        </button>
-      </template>
-    </PageHeader>
-
-    <UsersRolesTabs active="roles" />
-
     <LoadingSpinner v-if="loading" />
-
-    <div v-else class="space-y-4">
-      <div v-if="showCreate" class="card p-5">
-        <h2 class="card-title mb-4">
-          {{ t("roles.createTitle") }}
-        </h2>
-        <div class="grid gap-4 md:grid-cols-2">
-          <div>
-            <label class="form-label">{{ t("roles.name") }}</label>
-            <input
-              v-model="createForm.label"
-              class="form-input w-full rounded-lg border-slate-300 text-sm"
-              :placeholder="t('roles.namePlaceholder')"
-            />
-          </div>
-          <div>
-            <label class="form-label">{{ t("roles.roleId") }}</label>
-            <input
-              v-model="createForm.id"
-              class="form-input w-full rounded-lg border-slate-300 text-sm"
-              placeholder="publisher"
-            />
-          </div>
-          <div class="md:col-span-2">
-            <label class="form-label">{{ t("roles.permissionGrants") }}</label>
-            <PermissionGrantsEditor v-model="createForm.permissions" />
-          </div>
-        </div>
-        <p v-if="createError" class="mt-3 text-sm text-red-600">
-          {{ createError }}
-        </p>
-        <div class="mt-4 flex gap-2">
-          <button @click="handleCreate" class="btn-primary">
-            {{ t("roles.create") }}
+    <p v-else-if="loadError" class="text-red-700">{{ loadError }}</p>
+    <template v-else-if="!mode">
+      <PageHeader
+        :title="t('app.nav.usersRoles')"
+        :description="t('roles.description')"
+      >
+        <template #actions>
+          <button
+            type="button"
+            class="btn-secondary"
+            :disabled="selected.length !== 2"
+            @click="compare = !compare"
+          >
+            {{ label("compare") }} ({{ selected.length }}/2)
           </button>
-          <button @click="showCreate = false" class="btn-secondary">
-            {{ t("common.cancel") }}
-          </button>
-        </div>
+          <router-link
+            v-if="auth.can('roles.create')"
+            to="/roles/new"
+            class="btn-primary"
+            ><Icon icon="mdi:plus" class="h-4 w-4" />{{
+              t("roles.new")
+            }}</router-link
+          >
+        </template>
+      </PageHeader>
+      <UsersRolesTabs active="roles" />
+      <div v-if="compare && pair.length === 2" class="card mb-4 p-5">
+        <PermissionDiff
+          :before="pair[0].permissions"
+          :after="pair[1].permissions"
+          :left="label('only') + ' ' + pair[0].label"
+          :right="label('only') + ' ' + pair[1].label"
+        />
       </div>
-
-      <div v-for="role in roles" :key="role.id" class="card p-5">
-        <div class="flex items-start justify-between gap-4">
-          <div>
-            <h2 class="flex items-center gap-2 font-semibold text-slate-900">
-              {{ role.label }}
-              <span
-                v-if="role.locked"
-                class="badge bg-slate-100 text-slate-600"
-                :title="t('roles.lockedHint')"
-              >
-                <Icon icon="mdi:lock-outline" class="h-3 w-3" aria-hidden="true" />
-                {{ t("roles.locked") }}
-              </span>
-            </h2>
-            <p v-if="role.locked" class="sr-only">{{ t("roles.lockedHint") }}</p>
-            <p class="font-mono text-xs text-slate-500">{{ role.id }}</p>
-          </div>
-          <div class="flex gap-2">
-            <button
-              v-if="auth.can('roles.update') && !role.locked"
-              @click="openEdit(role)"
-              class="btn-secondary btn-sm"
-            >
-              {{ t("roles.edit") }}
-            </button>
-            <button
-              v-if="auth.can('roles.create')"
-              @click="handleDuplicate(role)"
-              class="btn-secondary btn-sm"
-            >
-              {{ t("roles.duplicate") }}
-            </button>
-            <button
-              v-if="auth.can('roles.delete') && !role.locked"
-              @click="handleDelete(role)"
-              class="btn-danger-subtle btn-sm"
-            >
-              {{ t("roles.delete") }}
-            </button>
-          </div>
+      <div class="card">
+        <div class="flex flex-wrap gap-3 p-4">
+          <input
+            v-model="query"
+            type="search"
+            class="form-input min-w-0 flex-1 rounded-lg border-slate-300 text-sm"
+            :placeholder="label('find')"
+            :aria-label="label('find')"
+          />
+          <select
+            v-model="filter"
+            class="form-select rounded-lg border-slate-300 text-sm"
+            :aria-label="t('perm.areaLabel')"
+          >
+            <option value="">{{ t("perm.everything") }}</option>
+            <option v-for="(_, key) in areas" :key="key" :value="key">
+              {{ label(key) }}
+            </option>
+          </select>
         </div>
-
-        <div class="mt-3">
-          <PermissionBadges :permissions="role.permissions" />
-        </div>
-
-        <div
-          v-if="editForm.id === role.id"
-          class="mt-4 border-t border-slate-100 pt-4"
-        >
-          <div class="grid gap-4 md:grid-cols-2">
-            <div>
-              <label class="form-label">{{ t("roles.name") }}</label>
-              <input
-                v-model="editForm.label"
-                class="form-input w-full rounded-lg border-slate-300 text-sm"
-              />
-            </div>
-            <div>
-              <label class="form-label">{{ t("roles.roleId") }}</label>
-              <input
-                :value="editForm.id"
-                disabled
-                class="form-input w-full rounded-lg border-slate-200 bg-slate-50 text-sm"
-              />
-            </div>
-            <div class="md:col-span-2">
-              <label class="form-label">{{
-                t("roles.permissionGrants")
-              }}</label>
-              <PermissionGrantsEditor v-model="editForm.permissions" />
-            </div>
-          </div>
-          <p v-if="editError" class="mt-3 text-sm text-red-600">
-            {{ editError }}
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead
+              class="border-y border-slate-200 bg-slate-50 text-xs text-slate-500"
+            >
+              <tr>
+                <th class="p-3">{{ t("app.nav.roles") }}</th>
+                <th v-for="key in columns" :key="key" class="p-3">
+                  {{ label(key) }}
+                </th>
+                <th class="p-3">{{ t("app.nav.users") }}</th>
+                <th class="p-3 text-right">{{ t("perm.actions") }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <template v-for="role in filtered" :key="role.id">
+                <tr class="hover:bg-slate-50">
+                  <td class="p-3">
+                    <div class="flex items-center gap-3">
+                      <input
+                        v-model="selected"
+                        type="checkbox"
+                        :value="role.id"
+                        :aria-label="label('compare') + ' ' + role.label"
+                        :disabled="
+                          selected.length === 2 && !selected.includes(role.id)
+                        "
+                        class="rounded border-slate-300 text-theme-600"
+                        @change="compare = false"
+                      />
+                      <div>
+                        <button
+                          type="button"
+                          class="flex items-center gap-1 font-semibold text-theme-700"
+                          @click="open(role)"
+                        >
+                          {{ role.label
+                          }}<Icon
+                            v-if="role.locked"
+                            icon="mdi:lock-outline"
+                            :title="t('roles.lockedHint')"
+                          />
+                        </button>
+                        <p class="max-w-xs text-xs text-slate-500">
+                          {{ role.description || role.id }}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+                  <td v-for="key in columns" :key="key" class="p-3">
+                    <button
+                      class="whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium"
+                      :class="tone(role, key)"
+                      @click="toggle(role.id)"
+                    >
+                      {{ label(cells.get(role)[key].level) }}
+                      <span
+                        v-if="cells.get(role)[key].workspace"
+                        class="block font-normal"
+                        >{{ cells.get(role)[key].workspace }}</span
+                      >
+                    </button>
+                  </td>
+                  <td class="p-3">{{ users ? members(role).length : "—" }}</td>
+                  <td class="p-3">
+                    <div class="flex justify-end gap-1">
+                      <button
+                        v-for="item in options(role)"
+                        :key="item.title"
+                        type="button"
+                        class="btn-secondary btn-sm"
+                        :aria-label="item.title + ' ' + role.label"
+                        :title="item.title"
+                        @click="item.run"
+                      >
+                        <Icon :icon="item.icon" class="h-4 w-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-if="expanded === role.id">
+                  <td :colspan="columns.length + 3" class="p-4">
+                    <p v-if="role.locked" class="mb-3 text-xs text-slate-600">
+                      {{ t("roles.lockedHint") }}
+                    </p>
+                    <div class="mb-4 grid gap-1 text-xs md:grid-cols-2">
+                      <p
+                        v-for="(item, i) in lines(role.permissions)"
+                        :key="i"
+                        class="break-words"
+                        :class="item.effect === 'deny' ? 'text-red-700' : ''"
+                      >
+                        {{ describe(item) }}
+                      </p>
+                    </div>
+                    <PermissionInspector
+                      :permissions="role.permissions"
+                      :users="members(role)"
+                    />
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <p v-if="!filtered.length" class="p-5 text-sm text-slate-500">
+            {{ label("noResults") }}
           </p>
-          <div class="mt-4 flex gap-2">
-            <button @click="handleUpdate(role.id)" class="btn-primary">
-              {{ t("roles.saveChanges") }}
-            </button>
-            <button @click="editForm.id = null" class="btn-secondary">
-              {{ t("common.cancel") }}
-            </button>
-          </div>
         </div>
       </div>
-    </div>
-
-    <ConfirmModal
-      v-model="showDeleteModal"
-      :title="t('roles.deleteConfirm', { name: deleteTargetRole?.label })"
-      :confirm-label="t('roles.delete')"
-      :loading="deletingRole"
-      @confirm="executeDelete"
-    />
+      <ConfirmModal
+        v-model="deleteOpen"
+        :title="t('roles.deleteConfirm', { name: target?.label })"
+        :confirm-label="t('roles.delete')"
+        :loading="busy"
+        @confirm="remove"
+      />
+    </template>
+    <template v-else>
+      <PageHeader
+        :title="editing ? source.label : t('roles.createTitle')"
+        :back="{ to: '/roles', label: t('app.nav.roles') }"
+      >
+        <template #actions>
+          <button
+            v-if="review"
+            class="btn-secondary"
+            :disabled="busy"
+            @click="review = false"
+          >
+            {{ t("roles.edit") }}
+          </button>
+          <router-link v-else to="/roles" class="btn-secondary">{{
+            t("common.cancel")
+          }}</router-link>
+          <button
+            class="btn-primary"
+            :disabled="busy || !draft.label.trim()"
+            @click="review ? save() : startReview()"
+          >
+            {{
+              review
+                ? t(editing ? "roles.saveChanges" : "roles.create")
+                : label("review")
+            }}
+          </button>
+        </template>
+      </PageHeader>
+      <p v-if="error" class="mb-3 text-red-700">{{ error }}</p>
+      <div v-if="review" class="card space-y-4 p-5">
+        <h2 class="card-title">
+          {{ draft.label }}<span v-if="draft.id"> · {{ draft.id }}</span>
+        </h2>
+        <p class="text-sm">{{ draft.description }}</p>
+        <p v-if="editing && users" class="text-sm">
+          {{ t("access.impact", { count: members(source).length }) }}
+        </p>
+        <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          {{ label("reviewHint") }}
+        </p>
+        <PermissionDiff
+          :before="editing ? source.permissions : []"
+          :after="draft.permissions"
+        />
+      </div>
+      <div v-show="!review" class="space-y-4">
+        <div class="card grid gap-4 p-5 md:grid-cols-2">
+          <label v-if="mode === 'new'" class="md:col-span-2"
+            >{{ label("template") }}
+            <select
+              :value="preset"
+              class="form-select mt-1 w-full rounded-lg border-slate-300 text-sm"
+              @change="changeTemplate"
+            >
+              <option v-for="name in templates" :key="name" :value="name">
+                {{ label(name) }}
+              </option>
+            </select>
+            <span class="mt-2 block text-xs text-slate-600">{{
+              t("access.templateHint", {
+                scope: workspace || t("perm.allWorkspaces"),
+              })
+            }}</span>
+          </label>
+          <label
+            >{{ t("roles.name")
+            }}<input
+              v-model="draft.label"
+              class="form-input mt-1 w-full rounded-lg border-slate-300 text-sm"
+              :placeholder="t('roles.namePlaceholder')"
+          /></label>
+          <label
+            >{{ t("roles.roleId")
+            }}<input
+              v-model="draft.id"
+              :disabled="editing"
+              class="form-input mt-1 w-full rounded-lg border-slate-300 text-sm disabled:bg-slate-50"
+          /></label>
+          <label class="md:col-span-2"
+            >{{ label("description")
+            }}<input
+              v-model="draft.description"
+              class="form-input mt-1 w-full rounded-lg border-slate-300 text-sm"
+          /></label>
+        </div>
+        <PermissionGrantsEditor
+          v-model="draft.permissions"
+          v-model:workspace="workspace"
+        />
+        <PermissionInspector
+          :workspace="workspace"
+          :permissions="draft.permissions"
+          :users="editing ? members(source) : []"
+        />
+        <div class="flex justify-end">
+          <button
+            class="btn-primary"
+            :disabled="!draft.label.trim()"
+            @click="startReview"
+          >
+            {{ label("review") }}
+          </button>
+        </div>
+      </div>
+    </template>
   </div>
 </template>
-
 <script setup>
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import {
+  useRoute,
+  useRouter,
+  onBeforeRouteLeave,
+  onBeforeRouteUpdate,
+} from "vue-router";
 import { Icon } from "@iconify/vue";
 import LoadingSpinner from "../components/LoadingSpinner.vue";
 import PageHeader from "../components/PageHeader.vue";
 import UsersRolesTabs from "../components/UsersRolesTabs.vue";
-import PermissionBadges from "../components/PermissionBadges.vue";
 import PermissionGrantsEditor from "../components/PermissionGrantsEditor.vue";
+import PermissionDiff from "../components/PermissionDiff.vue";
+import PermissionInspector from "../components/PermissionInspector.vue";
 import ConfirmModal from "../components/ConfirmModal.vue";
-import { api } from "../api/index.js";
+import { api, getActiveWorkspace } from "../api/index.js";
 import { useAuthStore } from "../stores/auth.js";
 import { useToastStore } from "../stores/toast.js";
-import { useI18n } from "../i18n/index.js";
-
-const auth = useAuthStore();
-const toast = useToastStore();
-const { t } = useI18n();
-const loading = ref(true);
-const roles = ref([]);
-const showCreate = ref(false);
-const createError = ref("");
-const editError = ref("");
-
-const createForm = ref({
-  id: "",
-  label: "",
-  permissions: [],
-});
-
-const editForm = ref({
-  id: null,
-  label: "",
-  permissions: [],
-});
-
-async function load() {
-  loading.value = true;
+import { t } from "../i18n/index.js";
+import {
+  areas,
+  describe,
+  label,
+  lines,
+  relevant,
+  summary,
+  workspaceSummary,
+  template,
+} from "../composables/roleAccess.js";
+const auth = useAuthStore(),
+  toast = useToastStore(),
+  route = useRoute(),
+  router = useRouter();
+const loading = ref(true),
+  busy = ref(false),
+  error = ref(""),
+  loadError = ref("");
+const roles = ref([]),
+  users = ref(null),
+  query = ref(""),
+  filter = ref(""),
+  expanded = ref("");
+const selected = ref([]),
+  compare = ref(false),
+  deleteOpen = ref(false),
+  target = ref(null);
+const mode = route.params.mode,
+  editing = mode === "edit",
+  source = ref(null),
+  draft = ref(null),
+  review = ref(false);
+const workspace = ref(getActiveWorkspace());
+const preset = ref("blank"),
+  templates = [
+    "blank",
+    "viewer",
+    "author",
+    "editor",
+    "publisher",
+    "librarian",
+    "designer",
+    "admin",
+  ];
+const columns = ["content", "media", "site", "administration"];
+const members = (role) => users.value?.filter((u) => u.role === role.id) ?? [];
+const pair = computed(() =>
+  roles.value.filter((r) => selected.value.includes(r.id)),
+);
+const filtered = computed(() =>
+  roles.value.filter(
+    (r) =>
+      [r.label, r.id, r.description]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.value.trim().toLowerCase()) &&
+      (!filter.value ||
+        areas[filter.value].some((d) =>
+          r.permissions.some((g) => relevant(g, d)),
+        )),
+  ),
+);
+function level(role, key) {
+  if (key !== "administration") return summary(role.permissions, key);
+  const levels = [
+    "schema",
+    "users",
+    "roles",
+    "tokens",
+    "workspaces",
+    "webhooks",
+    "backups",
+    "updates",
+  ].map((d) => summary(role.permissions, d));
+  return levels.every((l) => l === "full")
+    ? "full"
+    : levels.every((l) => l === "none")
+      ? "none"
+      : "limited";
+}
+const cells = computed(
+  () =>
+    new Map(
+      roles.value.map((role) => [
+        role,
+        Object.fromEntries(
+          columns.map((key) => [
+            key,
+            workspaceSummary(role.permissions, key) ?? {
+              level: level(role, key),
+            },
+          ]),
+        ),
+      ]),
+    ),
+);
+function tone(role, key) {
+  const value = cells.value.get(role)[key].level;
+  return value === "none"
+    ? "text-slate-400"
+    : value === "full"
+      ? "bg-theme-50 text-theme-800"
+      : value === "custom"
+        ? "bg-amber-50 text-amber-800"
+        : "bg-slate-100 text-slate-700";
+}
+function toggle(id) {
+  expanded.value = expanded.value === id ? "" : id;
+}
+function open(role) {
+  if (role.locked || !auth.can("roles.update")) toggle(role.id);
+  else router.push("/roles/edit/" + role.id);
+}
+function options(role) {
+  return [
+    {
+      title: label("details"),
+      icon: "mdi:shield-search",
+      run: () => toggle(role.id),
+    },
+    !role.locked &&
+      auth.can("roles.update") && {
+        title: t("roles.edit"),
+        icon: "mdi:pencil-outline",
+        run: () => open(role),
+      },
+    auth.can("roles.create") && {
+      title: t("roles.duplicate"),
+      icon: "mdi:content-copy",
+      run: () => router.push("/roles/copy/" + role.id),
+    },
+    !role.locked &&
+      auth.can("roles.delete") && {
+        title: t("roles.delete"),
+        icon: "mdi:trash-can-outline",
+        run: () => {
+          target.value = role;
+          deleteOpen.value = true;
+        },
+      },
+  ].filter(Boolean);
+}
+let initial = "";
+function leave() {
+  return (
+    !busy.value &&
+    (!initial ||
+      JSON.stringify(draft.value) === initial ||
+      window.confirm(label("discard")))
+  );
+}
+onBeforeRouteLeave(leave);
+onBeforeRouteUpdate(leave);
+onMounted(async () => {
   try {
-    roles.value = (await api.roles.list()).data ?? [];
+    roles.value = (await api.roles.list()).data;
+    if (auth.can("users.read"))
+      users.value = await api.users
+        .list()
+        .then((r) => r.data)
+        .catch(() => null);
+    if (mode) {
+      const role = roles.value.find((r) => r.id === route.params.id);
+      if (
+        (mode !== "new" && !role) ||
+        (editing
+          ? role.locked || !auth.can("roles.update")
+          : !auth.can("roles.create"))
+      ) {
+        await router.replace("/roles");
+        return;
+      }
+      source.value = role;
+      draft.value = {
+        id: role ? role.id + (editing ? "" : "-copy") : "",
+        label: role
+          ? role.label + (editing ? "" : " (" + t("roles.duplicate") + ")")
+          : "",
+        description: role?.description ?? "",
+        permissions: JSON.parse(JSON.stringify(role?.permissions ?? [])),
+      };
+      initial = JSON.stringify(draft.value);
+    }
+  } catch (e) {
+    loadError.value = e.message;
   } finally {
     loading.value = false;
   }
-}
-
-function openCreate() {
-  createError.value = "";
-  createForm.value = {
-    id: "",
-    label: "",
-    permissions: [],
-  };
-  showCreate.value = true;
-}
-
-function openEdit(role) {
-  editError.value = "";
-  editForm.value = {
-    id: role.id,
-    label: role.label,
-    permissions: clonePermissions(role.permissions),
-  };
-}
-
-function handleDuplicate(role) {
-  createError.value = "";
-  createForm.value = {
-    id: `${role.id}-copy`,
-    label: `${role.label} (Copy)`,
-    permissions: clonePermissions(role.permissions),
-  };
-  showCreate.value = true;
-}
-
-async function handleCreate() {
-  createError.value = "";
-  try {
-    await api.roles.create(createForm.value);
-    toast.success(t("roles.created"));
-    showCreate.value = false;
-    await load();
-  } catch (err) {
-    createError.value = err.message;
+});
+function changeTemplate(event) {
+  const name = event.target.value;
+  if (draft.value.permissions.length && !window.confirm(label("replace"))) {
+    event.target.value = preset.value;
+    return;
   }
+  preset.value = name;
+  draft.value.permissions = template(name, workspace.value);
+  if (
+    !draft.value.label ||
+    templates.some((k) => label(k) === draft.value.label)
+  )
+    draft.value.label = name === "blank" ? "" : label(name);
 }
-
-async function handleUpdate(id) {
-  editError.value = "";
+function startReview() {
+  review.value = true;
+  window.scrollTo(0, 0);
+}
+async function save() {
+  if (busy.value) return;
+  busy.value = true;
+  error.value = "";
   try {
-    await api.roles.update(id, {
-      label: editForm.value.label,
-      permissions: editForm.value.permissions,
-    });
-    toast.success(t("roles.updated"));
-    editForm.value.id = null;
-    await load();
-    if (auth.user?.role === id) {
-      await auth.refresh();
-    }
-  } catch (err) {
-    editError.value = err.message;
-  }
-}
-
-const showDeleteModal = ref(false);
-const deleteTargetRole = ref(null);
-const deletingRole = ref(false);
-
-function handleDelete(role) {
-  if (role.locked) return;
-  deleteTargetRole.value = role;
-  showDeleteModal.value = true;
-}
-
-async function executeDelete() {
-  deletingRole.value = true;
-  try {
-    await api.roles.delete(deleteTargetRole.value.id);
-    showDeleteModal.value = false;
-    toast.success(t("roles.deleted"));
-    await load();
-  } catch (err) {
-    toast.error(err.message);
+    if (editing) await api.roles.update(source.value.id, draft.value);
+    else await api.roles.create(draft.value);
+    initial = "";
+    toast.success(t(editing ? "roles.updated" : "roles.created"));
+    if (editing && auth.user?.role === source.value.id)
+      await auth.refresh().catch((e) => toast.error(e.message));
+    busy.value = false;
+    await router.replace("/roles");
+  } catch (e) {
+    error.value = e.message;
   } finally {
-    deletingRole.value = false;
+    busy.value = false;
   }
 }
-
-function clonePermissions(permissions) {
-  return JSON.parse(JSON.stringify(permissions ?? []));
+async function remove() {
+  busy.value = true;
+  try {
+    await api.roles.delete(target.value.id);
+    roles.value = roles.value.filter((r) => r.id !== target.value.id);
+    selected.value = selected.value.filter((id) => id !== target.value.id);
+    deleteOpen.value = false;
+    toast.success(t("roles.deleted"));
+  } catch (e) {
+    toast.error(e.message);
+  } finally {
+    busy.value = false;
+  }
 }
-
-onMounted(load);
 </script>

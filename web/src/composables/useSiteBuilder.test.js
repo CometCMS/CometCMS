@@ -493,6 +493,22 @@ describe('builder linked state', () => {
     expect(state.theme).toEqual({ primary: '#000000' })
   })
 
+  it('redoes linked state that is written in several parts', async () => {
+    let builder
+    const state = { theme: 'a', templates: 'a' }
+    const put = (part, value) => { state[part] = value; builder.linkedChanged() }
+    await renderToString(createSSRApp({ setup() {
+      builder = createSiteBuilder({ t: (key) => key, linked: { get: () => ({ ...state }), set: (next) => { put('theme', next.theme); put('templates', next.templates) } } })
+      return () => ''
+    } }))
+    builder.linkedChanged({ record: false })
+    put('templates', 'b')
+    builder.undo()
+    expect([state.templates, builder.canUndo.value, builder.canRedo.value]).toEqual(['a', false, true])
+    builder.redo()
+    expect([state.templates, builder.canUndo.value, builder.canRedo.value]).toEqual(['b', true, false])
+  })
+
   it('keeps a restored linked state through undo and redo of earlier tree edits', async () => {
     let builder
     const state = { theme: null }
@@ -1150,5 +1166,41 @@ describe('builder content areas', () => {
     expect(copy.children[0].children[1].id).toBe(text.id)
     expect(copy.children[0].children[0].id).not.toBe('shared')
     expect(copy.children[0].children[0].editable).toBeUndefined()
+  })
+})
+
+describe('page editing modes', () => {
+  it('keeps content editable while locking structure and design in structured pages', async () => {
+    const builder = await builderFixture()
+    builder.spec.value.kinds.text.props.html.localized = true
+    builder.pageEditing.value = 'structured'
+    const section = builder.nodes.value[0]
+    const text = section.children[0].children[0].children[0]
+    builder.editValue(text.id, 'props', 'html', 'Updated')
+    expect(builder.valueFor(text, 'props', 'html')).toBe('Updated')
+    builder.editValue(text.id, 'style', 'padding_top', 'lg')
+    expect(text.style).toEqual({})
+    builder.remove(section.id)
+    expect(builder.insert(builder.make('section'))).toBe(false)
+    expect(builder.nodes.value).toHaveLength(1)
+    builder.undo()
+    expect(builder.isDirty.value).toBe(false)
+  })
+
+  it('lets flexible pages place and reorder reusable sections without changing their columns', async () => {
+    const builder = await builderFixture()
+    builder.spec.value.kinds.component = { props: {}, children: [] }
+    builder.pageEditing.value = 'flexible'
+    builder.components.value = [{ id: 'hero', root: 'section' }]
+    const original = builder.nodes.value[0]
+    const instance = builder.make('component', { component: 'hero', root: 'section' })
+    expect(builder.insert(builder.make('section'))).toBe(false)
+    expect(builder.insert(instance)).toBe(true)
+    builder.shift(instance.id, -1)
+    expect(builder.nodes.value[0].id).toBe(instance.id)
+    builder.remove(original.children[0].id)
+    expect(original.children).toHaveLength(1)
+    builder.remove(instance.id)
+    expect(builder.nodes.value).toEqual([original])
   })
 })

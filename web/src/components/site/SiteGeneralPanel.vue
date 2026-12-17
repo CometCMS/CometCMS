@@ -12,11 +12,11 @@
           <label class="form-label" for="site-tagline">{{ t("site.overview.tagline") }}</label>
           <LocalizedInput id="site-tagline" v-model="settings.tagline" class="w-full" :placeholder="t('site.overview.taglinePlaceholder')"  />
         </div>
-        <div>
+        <div id="site-logo-setting" class="scroll-mt-24">
           <span class="form-label">{{ t("site.overview.logo") }}</span>
           <LocalizedInput v-model="settings.logo"><template #default="{ value, update }"><MediaSelect :model-value="value" name="site-logo" @update:model-value="update" /></template></LocalizedInput>
         </div>
-        <div>
+        <div id="site-favicon-setting" class="scroll-mt-24">
           <span class="form-label">{{ t("site.overview.favicon") }}</span>
           <MediaSelect v-model="settings.favicon" name="site-favicon" />
           <p class="mt-1 text-xs text-slate-500">{{ t("site.overview.faviconHint") }}</p>
@@ -66,7 +66,7 @@
     </section>
 
     <!-- Languages -->
-    <section class="card space-y-4 p-6">
+    <section id="languages" class="card scroll-mt-24 space-y-4 p-6">
       <div>
         <h2 class="card-title">{{ t("site.overview.languages") }}</h2>
         <p class="mt-1 text-sm text-slate-500">{{ t("site.overview.languagesHint") }}</p>
@@ -100,7 +100,7 @@
     </section>
 
     <!-- Domains -->
-    <section class="card space-y-4 p-6">
+    <section id="domains" class="card scroll-mt-24 space-y-4 p-6">
       <div>
         <h2 class="card-title">{{ t("site.overview.domains") }}</h2>
         <p class="mt-1 text-sm text-slate-500">{{ t("site.overview.domainsHint") }}</p>

@@ -206,7 +206,11 @@ final class ApiController
             : $this->optionalTokenWithPermission('content.read', ['type' => 'content', 'collection' => $collection]);
         $admin = $this->readPrincipal !== null;
         $buildBody = function () use ($collection, $admin): array {
-            $result = $this->content->query($collection, $_GET, $admin);
+            $visible = $admin ? $this->permissions->itemFilter($this->readPrincipal, 'content.read', [
+                'type' => 'content', 'collection' => $collection, 'workspace' => $this->workspace->slug(),
+            ]) : null;
+            $result = $this->content->query($collection, $_GET, $admin, visible: $visible === null
+                ? null : static fn(array $entry): bool => $visible(['entry' => $entry]));
             $include = $this->includeFields();
             $locale = (string) ($_GET['locale'] ?? '');
             $result['data'] = array_map(fn(array $entry): array => $this->content->expandRelations($entry, $collection, $include, $locale, fn(array $target): bool => $this->canReadRelatedEntry($target)), $result['data']);
@@ -320,13 +324,19 @@ final class ApiController
 
     public function mediaIndex(): never
     {
-        $authed = $this->optionalTokenWithPermission('media.read', ['type' => 'media']) !== null;
-        $visibility = $authed ? null : 'public';
-        $category = array_key_exists('category', $_GET) ? (string) $_GET['category'] : null;
-        $isLimited = array_key_exists('limit', $_GET) || array_key_exists('offset', $_GET);
-        $result = $isLimited
-            ? $this->media->limitedFiles((string) ($_GET['q'] ?? ''), $category, array_key_exists('limit', $_GET) ? (int) $_GET['limit'] : null, (int) ($_GET['offset'] ?? 0), 'all', 'newest', $visibility)
-            : $this->media->limitedFiles((string) ($_GET['q'] ?? ''), $category, null, 0, 'all', 'newest', $visibility);
+        $user = $this->optionalTokenWithPermission('media.read', ['type' => 'media']);
+        $authed = $user !== null;
+        $visible = $authed ? $this->permissions->itemFilter($user, 'media.read', [
+            'type' => 'media', 'workspace' => $this->workspace->slug(),
+        ]) : null;
+        $result = $this->media->limitedFiles(
+            (string) ($_GET['q'] ?? ''),
+            array_key_exists('category', $_GET) ? (string) $_GET['category'] : null,
+            array_key_exists('limit', $_GET) ? (int) $_GET['limit'] : null,
+            (int) ($_GET['offset'] ?? 0),
+            visibility: $authed ? null : 'public',
+            visible: $visible,
+        );
         $body = [
             'data' => array_map(fn(array $file): array => $this->publicMediaItem($file), $result['data']),
             'meta' => array_replace($result['meta'], ['categories' => $this->media->categories()]),

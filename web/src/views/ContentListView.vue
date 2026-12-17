@@ -1,7 +1,7 @@
 <template>
   <div>
     <PageHeader
-      :title="contentTypeSchema?.label || collection"
+      :title="(contentTypeSchema && collectionLabel(contentTypeSchema, t)) || collection"
       :icon="contentTypeIcon(contentTypeSchema)"
       :description="col.loading ? '' : `${totalEntries} ${entryLabel(totalEntries)}`"
     >
@@ -310,6 +310,14 @@
                         </div>
                         <span v-else class="text-slate-400">—</span>
                       </template>
+                      <template v-else-if="column.key === 'layout'">
+                        <span v-if="entryLayout(entry)" class="whitespace-nowrap"
+                          :class="entryLayout(entry).id === DEFAULT_TEMPLATE ? 'text-slate-500' : ''"
+                          :title="reasonLabel(t, entryLayout(entry).reason, entryLayout(entry), contentTypeSchema)">
+                          {{ templateName(t, entryLayout(entry)) }}
+                        </span>
+                        <span v-else class="text-slate-400">—</span>
+                      </template>
                       <template v-else-if="column.key === 'author'">
                         <template v-if="userMap[entry.author_id]">
                           <div class="flex items-center gap-2">
@@ -470,6 +478,7 @@
 </template>
 
 <script setup>
+import { collectionLabel } from "../composables/collectionLabel.js";
 import { ADMIN_API_BASE } from "../basePath.js";
 import LoadingSpinner from "../components/LoadingSpinner.vue";
 import BulkEditBar from "../components/BulkEditBar.vue";
@@ -517,6 +526,7 @@ import {
   orderLocales,
   statusPillClass,
 } from "../composables/contentDisplay.js";
+import { DEFAULT_TEMPLATE, reasonLabel, templateName } from "../composables/templates.js";
 import { applyMove, dropPlacement, entryKey, gapTarget, isCurrentPlace, treeRows } from "../composables/entryTree.js";
 import {
   getFileIcon,
@@ -791,6 +801,10 @@ const tableColumns = computed(() => [
     sortKey: null,
     kind: "core",
   },
+  // Only entries with website pages have a layout.
+  ...(websiteStatus.value?.types?.[collection.value]?.routed
+    ? [{ key: "layout", label: t("contentEdit.template"), sortKey: null, kind: "core" }]
+    : []),
   {
     key: "author",
     label: t("contentList.createdBy"),
@@ -820,6 +834,7 @@ const defaultVisibleColumns = {
   title: true,
   status: true,
   locales: false,
+  layout: false,
   author: true,
   created: true,
   updated: true,
@@ -903,6 +918,8 @@ function toggleColumn(key) {
 
   visibleColumns.value = { ...visibleColumns.value, [key]: nextValue };
   saveColumnPrefs(collection.value, visibleColumns.value);
+  // Layouts are only requested while their column shows.
+  if (key === "layout" && nextValue) load();
 }
 
 function resetColumns() {
@@ -1098,6 +1115,8 @@ async function handleInlineSave({ entryId, fieldKey, value }) {
     if (index !== -1 && res?.data) {
       col.value.entries.splice(index, 1, res.data);
     }
+    // Layout rules can test the changed field.
+    if (visibleColumns.value.layout) load();
   } catch (err) {
     toast.error(err.message ?? t("contentList.inlineSaveFailed"));
   } finally {
@@ -1176,6 +1195,11 @@ function entryLocaleBadges(entry) {
   );
 }
 
+/** The layout the website shows an entry with, and why (see SiteRepository::resolveTemplate()). */
+function entryLayout(entry) {
+  return col.value.meta.layouts?.[entry.uid] ?? null;
+}
+
 async function loadTrashCount() {
   try {
     const res = await api.trash.list(collection.value);
@@ -1200,6 +1224,7 @@ async function load() {
   // Pass default_locale so the backend resolves translated titles (avoids showing
   // stale root-level title when the content type's default locale was changed).
   if (defaultLocale.value) params.locale = defaultLocale.value;
+  if (visibleColumns.value.layout) params.layouts = 1;
   await store.fetchList(collection.value, params);
 
   const total = col.value.meta.total ?? 0;

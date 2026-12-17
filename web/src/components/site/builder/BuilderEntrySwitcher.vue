@@ -1,31 +1,11 @@
 <template>
-  <div ref="rootRef" class="entry-switcher relative flex min-w-0 rounded-md" :class="{ 'is-active': active }" @focusout="onFocusout">
+  <div ref="rootRef" class="entry-switcher relative flex min-w-0 rounded-md" @focusout="onFocusout">
     <button
-      type="button"
-      class="entry-primary flex min-w-0 max-w-[16rem] items-center gap-1.5 rounded-l-md px-2.5 py-1 text-xs font-medium transition-colors"
-      :class="{ 'rounded-r-md': !entries.length }"
-      :aria-pressed="navigable ? active : undefined"
-      :aria-current="active && navigable ? 'page' : undefined"
-      :aria-haspopup="!navigable ? 'menu' : undefined"
-      :aria-expanded="!navigable ? open : undefined"
-      :aria-controls="!navigable && open ? menuId : undefined"
-      :title="unavailable || title || label"
-      :disabled="disabled"
-      :aria-disabled="unavailable ? 'true' : undefined"
-      @click="unavailable ? undefined : navigable ? emit('navigate') : open ? close() : openMenu()"
-      @keydown.down.prevent="openMenu()"
-    >
-      <Icon :icon="icon" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span class="truncate">{{ label }}</span>
-    </button>
-    <button
-      v-if="entries.length"
       ref="triggerRef"
       type="button"
-      class="entry-trigger flex items-center rounded-r-md px-1.5 py-1 transition-colors"
-      :title="t('site.builder.switchEntry')"
-      :aria-label="t('site.builder.switchEntry')"
-      :disabled="disabled || !entries.length"
+      class="entry-primary flex min-w-0 max-w-[16rem] items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+      :title="[label, title].filter(Boolean).join(' · ')"
+      :disabled="disabled"
       aria-haspopup="menu"
       :aria-expanded="open"
       :aria-controls="open ? menuId : undefined"
@@ -33,6 +13,11 @@
       @keydown.down.prevent="openMenu()"
       @keydown.esc.stop.prevent="close(true)"
     >
+      <Icon icon="mdi:eye-outline" class="crumb-icon h-4 w-4 shrink-0" aria-hidden="true" />
+      <span class="crumb-label">
+        <small v-if="caption">{{ caption }}</small>
+        <strong>{{ label }}</strong>
+      </span>
       <Icon icon="mdi:chevron-down" class="h-4 w-4 shrink-0 opacity-70 transition-transform" :class="{ 'rotate-180': open }" aria-hidden="true" />
     </button>
 
@@ -63,15 +48,10 @@
               tabindex="-1"
               :aria-checked="entry.id === modelValue"
               class="entry-menu-item flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-slate-50 focus:bg-slate-50 focus:outline-none"
-              :class="[
-                entry.id === modelValue ? 'font-medium text-theme-700' : 'text-slate-700',
-                { 'uses-template': templateId && entry.template === templateId },
-              ]"
-              :title="templateId && entry.template === templateId ? t('site.builder.entryUsesTemplate') : undefined"
+              :class="entry.id === modelValue ? 'font-medium text-theme-700' : 'text-slate-700'"
               @click="select(entry)"
             >
               <span class="min-w-0 flex-1 truncate">{{ entry.title || entry.id }}</span>
-              <span v-if="templateId && entry.template === templateId" class="sr-only">{{ t('site.builder.entryUsesTemplate') }}</span>
               <span v-if="entry.status !== 'published'" class="shrink-0 text-[11px] text-slate-500">{{ t(`status.${entry.status}`) }}</span>
               <Icon v-if="entry.id === modelValue" icon="mdi:check" class="h-4 w-4 shrink-0 text-theme-600" aria-hidden="true" />
             </button>
@@ -89,25 +69,18 @@ import { Icon } from "@iconify/vue";
 import GroupedList from "./GroupedList.vue";
 import { useI18n } from "../../../i18n/index.js";
 
+/** Picks the entry a component is previewed with. */
 const props = defineProps({
+  caption: { type: String, default: "" },
   label: { type: String, required: true },
   title: { type: String, default: "" },
-  icon: { type: String, default: "mdi:file-document-edit-outline" },
   modelValue: { type: String, default: "" },
   entries: { type: Array, default: () => [] },
   /** Labels of the entries' types, by name, for entries of several types. */
   typeLabels: { type: Object, default: () => ({}) },
-  templateId: { type: String, default: "" },
-  active: { type: Boolean, default: false },
-  navigable: { type: Boolean, default: true },
   disabled: { type: Boolean, default: false },
-  /**
-   * Why the entry cannot be navigated to: the button stays visible but greyed
-   * out and says why, while the menu still picks the entry.
-   */
-  unavailable: { type: String, default: "" },
 });
-const emit = defineEmits(["navigate", "update:modelValue"]);
+const emit = defineEmits(["update:modelValue"]);
 const { t } = useI18n();
 const rootRef = ref(null);
 const triggerRef = ref(null);
@@ -203,47 +176,14 @@ watch(() => props.disabled, (disabled) => { if (disabled) close(); });
 </script>
 
 <style scoped>
-.entry-menu-item.uses-template {
-  background: rgb(var(--color-theme-50));
-  box-shadow: inset 2px 0 0 rgb(var(--color-theme-400));
-}
-.entry-menu-item.uses-template:hover,
-.entry-menu-item.uses-template:focus {
-  background: rgb(var(--color-theme-100));
-}
 .entry-switcher {
-  color: rgb(var(--builder-toolbar-text) / 0.8);
-}
-.entry-switcher.is-active {
-  background: var(--builder-toolbar-selected);
-  color: var(--builder-toolbar-selected-text);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
-}
-.entry-primary,
-.entry-trigger {
-  color: inherit;
-  background: transparent;
-}
-.entry-trigger {
-  border-left: 1px solid currentColor;
-  border-left-color: color-mix(in srgb, currentColor 25%, transparent);
+  color: rgb(var(--builder-toolbar-text) / 0.95);
 }
 .entry-primary:hover:not(:disabled),
-.entry-trigger:hover:not(:disabled),
-.entry-trigger[aria-expanded="true"] {
+.entry-primary[aria-expanded="true"] {
   background: var(--builder-toolbar-hover);
 }
-.is-active .entry-primary:hover:not(:disabled),
-.is-active .entry-trigger:hover:not(:disabled),
-.is-active .entry-trigger[aria-expanded="true"] {
-  background: rgb(0 0 0 / 0.06);
-}
-.entry-primary:disabled,
-.entry-trigger:disabled,
-.entry-primary[aria-disabled="true"] {
+.entry-primary:disabled {
   opacity: 0.5;
-}
-.entry-primary[aria-disabled="true"] {
-  cursor: not-allowed;
 }
 </style>

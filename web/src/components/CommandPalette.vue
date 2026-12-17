@@ -106,6 +106,8 @@ import { api } from "../api/index.js";
 import { useAuthStore } from "../stores/auth.js";
 import { useI18n } from "../i18n/index.js";
 import { useDialogFocus } from "../composables/useDialogFocus.js";
+import { useSiteSearch } from "../composables/useSiteSearch.js";
+import { collectionLabel } from "../composables/collectionLabel.js";
 import { contentTypeIcon, useNavigation } from "../composables/useNavigation.js";
 
 const props = defineProps({
@@ -145,7 +147,8 @@ function normalize(value) {
 
 function matches(item, needle) {
   if (!needle) return true;
-  return normalize(`${item.label} ${item.hint ?? ""} ${item.keywords ?? ""}`).includes(needle);
+  const text = normalize(`${item.label} ${item.hint ?? ""} ${item.keywords ?? ""}`);
+  return needle.split(/\s+/).every((word) => text.includes(word));
 }
 
 const navigationItems = computed(() =>
@@ -175,7 +178,7 @@ const createItems = computed(() => {
     .filter((type) => auth.can("content.create", `content:${type.name}:*`))
     .map((type) => ({
       id: `new:${type.name}`,
-      label: t("app.search.newEntry", { type: type.label }),
+      label: t("app.search.newEntry", { type: collectionLabel(type, t) }),
       icon: "mdi:plus",
       to: `/content/${type.name}/new`,
       keywords: t("app.search.createKeywords"),
@@ -197,10 +200,15 @@ const accountItems = computed(() => [
   { id: "account:version", label: t("app.account.version"), icon: "mdi:information-outline", to: "/update" },
 ]);
 
+const { settingItems, siteItems, load: loadSiteNames, reset: resetSiteNames } = useSiteSearch();
+
 const sections = computed(() => {
   const needle = normalize(query.value.trim());
   const raw = [
     { key: "nav", label: t("app.search.groupNavigate"), items: navigationItems.value.filter((i) => matches(i, needle)) },
+    // Too many to browse; they show up once something is typed.
+    { key: "settings", label: t("app.search.groupSettings"), items: needle ? settingItems.value.filter((i) => matches(i, needle)) : [] },
+    { key: "site", label: t("app.nav.website"), items: needle ? siteItems.value.filter((i) => matches(i, needle)) : [] },
     { key: "entries", label: t("app.search.groupEntries"), items: needle ? entryResults.value : [] },
     { key: "create", label: t("app.search.groupCreate"), items: createItems.value.filter((i) => matches(i, needle)) },
     { key: "account", label: t("app.search.groupAccount"), items: accountItems.value.filter((i) => matches(i, needle)) },
@@ -233,7 +241,8 @@ function move(delta) {
 function choose(item) {
   if (!item) return;
   close();
-  router.push(item.to);
+  // Forced, so choosing a setting of the open page again still jumps to it.
+  router.push(typeof item.to === "string" ? item.to : { ...item.to, force: true });
 }
 
 // Entry search across the readable collections, debounced and guarded
@@ -252,6 +261,7 @@ watch(query, (value) => {
     return;
   }
   searching.value = true;
+  loadSiteNames();
   searchTimer = setTimeout(() => searchEntries(needle, generation), 200);
 });
 
@@ -267,7 +277,7 @@ async function searchEntries(needle, generation) {
     return (response.value.data ?? []).map((entry) => ({
       id: `entry:${type.name}:${entry.uid || entry.id}`,
       label: entry.title || entry.slug || entry.id,
-      hint: type.label,
+      hint: collectionLabel(type, t),
       icon: contentTypeIcon(type),
       to: `/content/${type.name}/${entry.uid || entry.id}`,
     }));
@@ -282,6 +292,7 @@ watch(
     query.value = "";
     entryResults.value = [];
     activeIndex.value = 0;
+    resetSiteNames();
     nextTick(() => inputRef.value?.focus());
   },
 );

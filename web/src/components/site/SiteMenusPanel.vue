@@ -78,6 +78,10 @@ import MenuTreeNode from './MenuTreeNode.vue'
 import { DEFAULT_MENU_LIMITS, createMenuItem, itemCount, findNode, locate, ancestors, menuDrop, menuMoveTarget, moveMenuItem } from '../../composables/menuTree.js'
 import { useSiteStore } from '../../stores/site.js'
 import { useI18n } from '../../i18n/index.js'
+const props = defineProps({
+  /** The menu a link asks for, by name. */
+  menu: { type: String, default: '' },
+})
 const site = useSiteStore()
 const { t } = useI18n()
 const menus = computed(() => site.draft.menus)
@@ -99,6 +103,9 @@ const announcement = ref('')
 const defaultLabels = ref({})
 const selected = computed(() => menus.value.find((menu) => menu.name === selectedName.value) ?? null)
 const selectedItem = computed(() => findNode(selected.value?.items ?? [], selectedId.value))
+watch(() => props.menu, (name) => {
+  if (menus.value.some((menu) => menu.name === name)) selectedName.value = name
+}, { immediate: true })
 watch(() => menus.value.map((menu) => menu.name), (names) => {
   if (!names.includes(selectedName.value)) selectedName.value = names[0] ?? ''
 })

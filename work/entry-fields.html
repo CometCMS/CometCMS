@@ -1,0 +1,73 @@
+<div id="comet-field-demo" lang="de">
+<style>
+#comet-field-demo{--bg:light-dark(#f8fafc,#0c1016);--panel:light-dark(#fff,#151a23);--ink:light-dark(#17202c,#eef3fb);--sub:light-dark(#526174,#abb8cc);--line:light-dark(#d8dee8,#313b4b);--green:light-dark(#00775d,#3be2b1);--tint:light-dark(#e4f7f0,#11302c);color:var(--ink);background:var(--bg);font:13px/1.45 system-ui;border-radius:13px;border:1px solid var(--line);overflow:hidden;container-type:inline-size}
+#comet-field-demo *{box-sizing:border-box;min-width:0}
+#comet-field-demo :is(button,input,select){color:inherit;font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
+#comet-field-demo button{cursor:pointer}
+#comet-field-demo button:hover{border-color:var(--green)}
+#comet-field-demo .head{padding:17px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+#comet-field-demo small{font-size:12px;color:var(--sub)}
+#comet-field-demo strong{font-weight:600;font-size:16px;display:block;margin-top:3px}
+#comet-field-demo .split{display:grid;grid-template-columns:1fr 270px}
+#comet-field-demo .left,#comet-field-demo .right{padding:18px}
+#comet-field-demo .right{border-left:1px solid var(--line);background:var(--panel);display:grid;gap:14px;align-content:start}
+#comet-field-demo .row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#comet-field-demo .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:8px;margin:17px 0 12px}
+#comet-field-demo .field{background:var(--panel);text-align:left;padding:11px;overflow-wrap:anywhere;font-weight:550}
+#comet-field-demo .field[aria-pressed=true]{box-shadow:0 0 0 1px var(--green);border-color:var(--green);background:var(--tint)}
+#comet-field-demo .box{display:block;margin-top:8px;background:var(--bg);border-radius:5px;border:1px solid var(--line);min-height:34px;padding:7px;font-weight:400;color:var(--sub)}
+#comet-field-demo .add{width:100%;border-style:dashed;color:var(--green);padding:11px}
+#comet-field-demo .right :is(input:not([type=checkbox]),select){width:100%;display:block;margin-top:5px}
+#comet-field-demo .check{display:flex;align-items:center;gap:7px}
+#comet-field-demo input[type=checkbox]{accent-color:#07956f;width:16px;height:16px;margin:0}
+#comet-field-demo .widths{display:flex;gap:4px;margin-top:6px}
+#comet-field-demo .widths button{flex:1;padding:7px 3px}
+#comet-field-demo .widths [aria-pressed=true]{background:var(--tint);border-color:var(--green);color:var(--green);font-weight:600}
+#comet-field-demo summary{cursor:pointer;color:var(--sub);padding:10px 0;border-top:1px solid var(--line)}
+#comet-field-demo .arrows button{padding:4px 10px}
+#comet-field-demo button:disabled{opacity:.35;cursor:default}
+@container(max-width:590px){#comet-field-demo .split{grid-template-columns:1fr}#comet-field-demo .right{border:0;border-top:1px solid var(--line)}}
+</style>
+<div class="head"><small>Inhaltstypen　 /　 Kontaktformular</small><strong>Felder im Eintragseditor</strong></div>
+<div class="split">
+<div class="left"><div class="row"><b>Zusatzfelder</b><small>Titel und Slug immer enthalten</small></div>
+<div class="grid"></div><button class="add">＋ Feld hinzufügen</button></div>
+<div class="right">
+<div class="row"><b>Feldeinstellungen</b><div class="arrows"><button aria-label="Nach vorne">↑</button> <button aria-label="Nach hinten">↓</button></div></div>
+<label>Bezeichnung <small> · DE</small><input maxlength="55"></label>
+<label>Feldtyp<select><option>Text</option><option>Mehrzeiliger Text</option><option>Zahl</option><option>Datum</option></select></label>
+<div>Breite im Editor<div class="widths"><button>1/3</button><button>1/2</button><button>2/3</button><button>Ganz</button></div></div>
+<label class="check"><input type="checkbox">Pflichtfeld</label>
+<label>Hilfetext <small> · DE</small><input placeholder="Optional" maxlength="100"></label>
+<details><summary>Erweitert</summary><label>Sprachen<select><option>Eigener Wert je Sprache</option><option>Ein Wert für alle Sprachen</option></select></label><br><small>Feldschlüssel　<code></code></small></details>
+</div></div>
+<script>
+(()=>{
+const root=document.getElementById('comet-field-demo'),q=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)],grid=q('.grid'),[name,req,help]=all('input'),[type,locale]=all('select'),width=all('.widths button'),arrows=all('.arrows button'),sizes=[4,6,8,12]
+let fields=['Name','E-Mail','Nachricht'].map((n,i)=>({n,w:i===2?12:6,t:i===2?1:0,k:['name','email','nachricht'][i],r:false,h:'',l:0})),idx=2
+function draw(){
+grid.replaceChildren()
+fields.forEach((f,i)=>{
+const b=document.createElement('button'),box=document.createElement('span')
+b.className='field';b.style.gridColumn='span '+f.w;b.setAttribute('aria-pressed',String(i===idx));b.textContent=(f.n||'Ohne Titel')+(f.r?' *':'')
+box.className='box';box.style.minHeight=f.t===1?'88px':'34px';box.textContent=['','','0','TT.MM.JJJJ'][f.t];b.append(box)
+if(f.h){const hint=document.createElement('small');hint.textContent=f.h;b.append(hint)}
+b.onclick=()=>{idx=i;render();save();grid.children[i].focus()};grid.append(b)
+})
+q('code').textContent=fields[idx].k||fields[idx].n.toLowerCase().replace(/[^a-z0-9]+/g,'_')
+}
+function render(){
+const f=fields[idx];name.value=f.n;req.checked=f.r;help.value=f.h;type.selectedIndex=f.t;locale.selectedIndex=f.l
+width.forEach((b,i)=>b.setAttribute('aria-pressed',String(f.w===sizes[i])))
+arrows[0].disabled=!idx;arrows[1].disabled=idx===fields.length-1;q('.add').disabled=fields.length>=20;draw()
+}
+function save(){window.openai?.setWidgetState?.({modelContent:null,privateContent:{fields,idx}})?.catch(()=>{})}
+function restore(s){const p=s?.privateContent;if(Array.isArray(p?.fields)&&p.fields[p.idx]&&p.fields.every(f=>f&&typeof f.n==='string'&&sizes.includes(f.w))){fields=p.fields;idx=p.idx}render()}
+for(const el of [name,req,help,type,locale])el.oninput=()=>{Object.assign(fields[idx],{n:name.value,r:req.checked,h:help.value,t:type.selectedIndex,l:locale.selectedIndex});draw();save()}
+width.forEach((b,i)=>b.onclick=()=>{fields[idx].w=sizes[i];render();save()})
+arrows.forEach((b,i)=>b.onclick=()=>{let j=idx+(i?1:-1);[fields[idx],fields[j]]=[fields[j],fields[idx]];idx=j;render();save()})
+q('.add').onclick=()=>{idx=fields.push({n:'Neues Feld',w:12,t:0,k:'',r:false,h:'',l:0})-1;render();name.select();save()}
+restore(window.openai?.widgetState);window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals?.widgetState)restore(e.detail.globals.widgetState)})
+})()
+</script>
+</div>

@@ -237,6 +237,7 @@ final class RoleRepository
             'id' => $id,
             'name' => $id,
             'label' => $label !== '' ? $label : ucfirst($id),
+            'description' => $data['description'] ?? '',
             'system' => false,
             'locked' => false,
             'permissions' => $data['permissions'] ?? [],
@@ -263,6 +264,7 @@ final class RoleRepository
 
         $role = $this->normalizeRole([
             ...$existing,
+            'description' => $data['description'] ?? $existing['description'],
             'label' => array_key_exists('label', $data) ? trim((string) $data['label']) : ($existing['label'] ?? $id),
             'permissions' => array_key_exists('permissions', $data) ? $data['permissions'] : ($existing['permissions'] ?? []),
             'updated_at' => Security::now(),
@@ -315,6 +317,7 @@ final class RoleRepository
             'id' => $id,
             'name' => $id,
             'label' => $label !== '' ? $label : ucfirst($id),
+            'description' => trim((string) ($role['description'] ?? '')),
             'system' => (bool) ($default['system'] ?? $role['system'] ?? false),
             'locked' => $id === 'admin' || (bool) ($default['locked'] ?? $role['locked'] ?? false),
             // The locked admin role always holds every built-in permission, so

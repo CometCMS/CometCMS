@@ -12,6 +12,7 @@ use CometCMS\Extensions\Extension;
 use CometCMS\Extensions\ExtensionException;
 use CometCMS\Extensions\ExtensionReview;
 use CometCMS\Site\FormRepository;
+use CometCMS\Site\FormSpamFolder;
 use CometCMS\Site\FormCaptchaSettings;
 use CometCMS\Site\LayoutSchema;
 use CometCMS\Site\PageRenderer;
@@ -205,6 +206,8 @@ final class SiteController extends BaseController
                 // A type with frontend pages always makes the website live.
                 'enabled' => $route['enabled'],
                 'pages_enabled' => $route['enabled'],
+                'templates' => $route['enabled'] && ($_GET['type'] ?? '') === $name && $this->can($user, 'content.create', ['type' => 'content', 'collection' => $name])
+                    ? array_map(static fn(array $item): array => ['id' => $item['id'], 'name' => $item['name']], $this->site->templates($name, 'detail')) : [],
                 'routed' => $route['enabled'] || ($settings['homepage']['type'] ?? '') === $name,
                 'pattern' => $route['pattern'],
                 'index_enabled' => $route['index_enabled'],
@@ -290,13 +293,37 @@ final class SiteController extends BaseController
         $this->verifyCsrf();
 
         try {
-            $settings = $this->site->saveSettings($this->requestJson());
+            $settings = $this->site->saveSettings(['initialize_page_bodies' => true] + $this->requestJson());
         } catch (ValidationException $e) {
             $this->json(['error' => ['code' => 'validation_failed', 'message' => $e->getMessage(), 'fields' => $e->fields()]], 422);
         }
 
         $this->logger->info('site.settings_updated', ['workspace' => $this->site->workspace()->slug()]);
         $this->json(['data' => $settings]);
+    }
+
+    public function formSpam(): never
+    {
+        $this->requireUser('admin');
+        $this->requirePermission('site.manage', ['resource' => 'site:*']);
+        $this->json(['data' => (new FormSpamFolder($this->site))->review((int) ($_GET['page'] ?? 1))]);
+    }
+
+    public function moderateFormSpam(): never
+    {
+        $user = $this->requireUser('admin');
+        $this->requirePermission('site.manage', ['resource' => 'site:*']);
+        $this->verifyCsrf();
+        $body = $this->requestJson();
+        $action = $body['action'] ?? null;
+        $id = $body['id'] ?? null;
+        $type = $body['type'] ?? '';
+        if (!is_string($action) || !is_string($id) || !is_string($type) || !preg_match('/^[a-zA-Z0-9_-]+$/D', $id)) {
+            $this->json(['error' => ['code' => 'invalid_action']], 422);
+        }
+        $this->validated(fn() => (new FormSpamFolder($this->site))->moderate($action, $id, $user, $type));
+        $this->logger->info('site.form_moderated', ['action' => $action, 'id' => $id, 'user_id' => $user['id']]);
+        $this->json(['data' => ['ok' => true]]);
     }
 
     public function updateFormSettings(): never
@@ -403,6 +430,45 @@ final class SiteController extends BaseController
         $this->json(['data' => $template, 'meta' => ['templates' => $templates ?: new \stdClass(), 'revision' => \CometCMS\Localization\LocalizedValue::hash($templates)]], 201);
     }
 
+    /**
+     * Which entries use each template of the page kind, as saved: per
+     * template id the number of entries, the titles of the most recent ones,
+     * whether it has a content area for them to fill, and whether they keep
+     * content for an area it does not place.
+     */
+    public function templateUsage(string $type, string $variant): never
+    {
+        $this->requirePermission('site.layouts', ['resource' => 'site:*']);
+        $this->requireType($type, $variant);
+        $context = $this->context();
+        $fields = array_keys(array_filter($context->type($type)['fields'] ?? [], static fn(mixed $config): bool => is_array($config) && ($config['type'] ?? '') === 'page'));
+        $usage = $missing = [];
+        foreach ($this->site->templates($type, $variant) as $template) {
+            $placed = $variant === 'detail' ? array_keys(LayoutSchema::pagePlaces($this->site->layout($type, $variant, (string) $template['id']))) : [];
+            $missing[$template['id']] = array_diff($fields, $placed);
+            $usage[$template['id']] = [
+                'count' => 0,
+                'entries' => [],
+                'content_area' => $placed !== [],
+                'hidden_content' => false,
+            ];
+        }
+        if ($variant === 'detail') {
+            $content = $this->content();
+            for ($offset = 0; ; $offset += 100) {
+                $page = $content->query($type, ['sort' => '-updated_at', 'limit' => 100, 'offset' => $offset], true);
+                foreach ($page['data'] as $entry) {
+                    $id = $context->template($type, $variant, $entry)['template']['id'];
+                    $usage[$id]['count']++;
+                    foreach ($missing[$id] as $field) $usage[$id]['hidden_content'] = $usage[$id]['hidden_content'] || ($entry[$field]['nodes'] ?? []) !== [];
+                    if (count($usage[$id]['entries']) < 5) $usage[$id]['entries'][] = ['id' => $content->stableId($entry), 'title' => self::entryLabel($entry)];
+                }
+                if (count($page['data']) < 100) break;
+            }
+        }
+        $this->json(['data' => $usage]);
+    }
+
     /** The standard card of a type, for a collection that gets a card of its own. */
     public function cardTemplate(string $type): never
     {
@@ -504,10 +570,17 @@ final class SiteController extends BaseController
     {
         [$schema, $entry, $field] = $this->requirePage($type, $id, (string) ($_GET['field'] ?? ''), true);
         $context = $this->context();
+        $places = LayoutSchema::pagePlaces($this->site->layout($type, 'detail', $this->entryTemplate($type, $entry)['id']));
+        $place = $places[$field];
         $value = $entry[$field] ?? null;
         $customized = LayoutSchema::hasPageContent($value);
 
         $this->json(['data' => [
+            'page_fields' => array_keys($places),
+            'page_template' => $entry['page_template'] ?? '',
+            'page_layouts' => array_map(static fn(array $item): array => ['id' => $item['id'], 'name' => $item['name']], $this->site->templates($type, 'detail')),
+            'editing' => $place['props']['editing'] ?? 'freeform',
+            'content_mode' => $place['props']['content_mode'] ?? 'inherit',
             'nodes' => $customized ? LayoutSchema::pageNodes($value) : $this->defaultPage($type, $field, $entry),
             'revision' => (string) ($entry['revision'] ?? ''),
             'customized' => $customized,
@@ -523,7 +596,7 @@ final class SiteController extends BaseController
         ]]);
     }
 
-    /** Body: {field, nodes, revision}. Empty nodes go back to the layout's default content. */
+    /** Body: {field, nodes, revision}. Starter bodies retain explicitly empty content. */
     public function updatePage(string $type, string $id): never
     {
         $body = $this->requestJson();
@@ -556,19 +629,23 @@ final class SiteController extends BaseController
         // stay the same between revisions, so only real changes are listed.
         $default = LayoutSchema::pagePlaces($this->site->layout($type, 'detail', $this->entryTemplate($type, $entry)['id']))[$field]['children'] ?? [];
         $labels = [];
+        $locale = $this->site->settings()['default_locale'];
         foreach ($schema['fields'] as $name => $config) {
-            if (($config['type'] ?? '') !== 'page') $labels[(string) $name] = (string) ($config['label'] ?? $name);
+            if (($config['type'] ?? '') !== 'page') $labels[(string) $name] = (string) (\CometCMS\Localization\LocalizedValue::resolve($config['label'] ?? null, $locale, $locale) ?? $name);
         }
-        $state = static fn(array $values): array => [
+        // The saved state goes by ''.
+        $nodes = LayoutSchema::pageVersions(['' => $entry[$field] ?? null]
+            + array_map(static fn(array $revision): mixed => $revision['entry'][$field] ?? null, array_column($revisions, null, 'id')));
+        $state = static fn(array $values, string $version): array => [
             'customized' => LayoutSchema::hasPageContent($values[$field] ?? null),
-            'nodes' => LayoutSchema::hasPageContent($values[$field] ?? null) ? LayoutSchema::pageNodes($values[$field]) : $default,
+            'nodes' => LayoutSchema::hasPageContent($values[$field] ?? null) ? $nodes[$version] : $default,
             // Every locale's stored values, so translations count too.
             'values' => is_array($values['values'] ?? null) ? $values['values'] : [],
         ];
         $revisions = RevisionChanges::annotate(
             $revisions,
-            static fn(array $revision): array => $state(is_array($revision['entry'] ?? null) ? $revision['entry'] : []),
-            $state($entry),
+            static fn(array $revision): array => $state(is_array($revision['entry'] ?? null) ? $revision['entry'] : [], $revision['id']),
+            $state($entry, ''),
             static fn(array $before, array $after): array => [
                 ...match (true) {
                     !$before['customized'] && $after['customized'] => [['action' => 'customized', 'kind' => '', 'label' => '']],

@@ -81,6 +81,10 @@ export function initFormCaptchas(doc) {
     const pending = [];
     for (const widget of widgets) {
       if (widget.dataset.captchaInitialized) continue;
+      if (widget.hasAttribute('data-adaptive')) {
+        prepareAdaptiveCaptcha(widget, doc);
+        continue;
+      }
       widget.dataset.captchaInitialized = 'true';
       const form = widget.closest('form');
       const status = widget.querySelector('[data-captcha-status]');
@@ -149,4 +153,41 @@ export function initFormCaptchas(doc) {
     script.addEventListener('error', () => pending.forEach((state) => state.error()));
     doc.head.append(script);
   }
+}
+
+// Ask the server first. Only load a third-party widget when the submission needs one.
+function prepareAdaptiveCaptcha(widget, doc) {
+  if (widget.dataset.listening) return;
+  widget.dataset.listening = 'true';
+  const form = widget.closest('form');
+  const view = doc.defaultView;
+  const status = widget.querySelector('[data-captcha-status]');
+  const submit = async (event) => {
+    event.preventDefault();
+    if (form.hasAttribute('aria-busy')) return;
+    form.setAttribute('aria-busy', 'true');
+    try {
+      const body = new view.FormData(form);
+      body.set('_adaptive', '1');
+      const response = await view.fetch(form.action, { method: 'POST', body, headers: { Accept: 'application/json' } });
+      const result = await response.json();
+      if (result.error?.fields?.captcha) {
+        form.removeEventListener('submit', submit);
+        widget.removeAttribute('data-adaptive');
+        widget.hidden = false;
+        status.textContent = widget.dataset.prompt;
+        initFormCaptchas(doc);
+        widget.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      view.location.hash = body.get('_anchor') + (result.data?.status === 'sent' ? '-sent' : '-error');
+      if (result.data?.status === 'sent') view.location.reload();
+    } catch {
+      widget.hidden = false;
+      status.textContent = widget.dataset.error;
+    } finally {
+      form.removeAttribute('aria-busy');
+    }
+  };
+  form.addEventListener('submit', submit);
 }

@@ -1,5 +1,4 @@
 import { useAuthStore } from '../stores/auth.js'
-import { allowsPermission } from '../stores/permissions.js'
 
 /**
  * Resource-aware permission checks for hiding actions a user cannot perform.
@@ -10,15 +9,7 @@ export function usePermissions() {
   const auth = useAuthStore()
 
   function anyResource(action, resources) {
-    return [...new Set(resources)].some((resource) => auth.can(action, resource))
-  }
-
-  /** Whether a deny grant matches exactly this resource. */
-  function isDenied(action, resource) {
-    const denies = (auth.user?.capabilities?.permissions ?? [])
-      .filter((grant) => grant.effect === 'deny')
-      .map((grant) => ({ ...grant, effect: 'allow' }))
-    return allowsPermission(denies, action, resource)
+    return auth.can(action, [...new Set(resources)])
   }
 
   /** Content actions on a collection, optionally narrowed to one entry. */
@@ -26,8 +17,6 @@ export function usePermissions() {
     const entryResources = [entry?.uid, entry?.slug, entry?.id]
       .filter(Boolean)
       .map((key) => `content:${collection}:${key}`)
-    // As on the server, a deny on the entry itself beats broader allows.
-    if (entryResources.some((resource) => isDenied(action, resource))) return false
     return anyResource(action, [...entryResources, `content:${collection}:*`, `content:${collection}`, 'content:*', '*'])
   }
 

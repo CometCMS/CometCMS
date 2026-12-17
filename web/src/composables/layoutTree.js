@@ -130,7 +130,7 @@ export function detachedCopy(instance, root) {
   const [copy] = copyNodes([withOverrides(root, instance.overrides)])
   copy.id = instance.id
   if (instance.name) copy.name = instance.name
-  if (copy.kind === 'column') copy.props = { ...copy.props, span: clone(instance.props?.span ?? copy.props.span) }
+  if (copy.kind === 'column' && instance.props?.span) copy.props = { ...copy.props, span: clone(instance.props.span) }
   return copy
 }
 

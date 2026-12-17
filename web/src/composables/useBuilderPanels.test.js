@@ -10,11 +10,12 @@ let area
 let storage
 const ids = ['inspector', 'add', 'outline', 'fields', 'design', 'css', 'history']
 
+/** Both docks in use, unless a test says otherwise. */
 async function fixture(options = {}) {
   area = ref(null)
   storage = { getItem: vi.fn(() => null), setItem: vi.fn() }
   scope = effectScope()
-  layout = scope.run(() => useBuilderPanels({ area, ids, storage, ...options }))
+  layout = scope.run(() => useBuilderPanels({ area, ids, storage, docked: { left: 'add', right: 'inspector' }, ...options }))
   area.value = { getBoundingClientRect: () => ({ left: 100, top: 60 }) }
   await nextTick()
   observe([{ contentRect: { width: 1440, height: 900 } }])
@@ -47,11 +48,20 @@ beforeEach(() => {
 afterEach(() => { scope?.stop(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('builder panel docking', () => {
-  it('starts with tools on the left and the inspector on the right, plus multiple floating panels', async () => {
+  it('shares the left side between the tools and the inspector, with the structure beside them', async () => {
+    await fixture({ docked: undefined })
+    expect(layout.visible.value).toEqual(['add'])
+    layout.open('inspector')
+    expect(layout.visible.value).toEqual(['inspector'])
+    expect(layout.windows.value.inspector.mode).toBe('left')
+    layout.open('outline')
+    expect(layout.visible.value).toEqual(['inspector', 'outline'])
+    expect(layout.windows.value.outline.mode).toBe('right')
+  })
+
+  it('keeps both docks and multiple floating panels open', async () => {
     await fixture()
     expect(layout.visible.value).toEqual(['inspector', 'add'])
-    expect(layout.windows.value.inspector.mode).toBe('right')
-    expect(layout.windows.value.add.mode).toBe('left')
     layout.open('outline', 'floating')
     layout.open('css', 'floating')
     expect(layout.visible.value).toEqual(['inspector', 'add', 'outline', 'css'])

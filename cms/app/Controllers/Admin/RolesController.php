@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CometCMS\Controllers\Admin;
 
 use CometCMS\Auth\RoleRepository;
+use CometCMS\Auth\PermissionService;
 
 final class RolesController extends BaseController
 {
@@ -20,6 +21,31 @@ final class RolesController extends BaseController
     {
         $this->requirePermission('roles.read', ['resource' => 'roles:*']);
         $this->json(['data' => $this->roles->all()]);
+    }
+
+    public function inspect(): never
+    {
+        $this->requirePermission('roles.read', ['resource' => 'roles:*']);
+        $this->verifyCsrf();
+        $body = $this->requestJson();
+        // Only simulate the supplied draft. No other user's records are read.
+        $grants = PermissionService::normalizeGrants($body['permissions'] ?? []);
+        $context = is_array($body['context'] ?? null) ? $body['context'] : [];
+        $results = [];
+        foreach (RoleRepository::defaultPermissions('admin') as $group) {
+            foreach ($group['actions'] as $action) {
+                $domain = explode('.', $action)[0];
+                $target = match ($domain) {
+                    'content', 'media', 'schema' => ['type' => $domain],
+                    'users' => ['type' => 'user'],
+                    'tokens' => ['type' => 'token'],
+                    'workspaces' => ['type' => 'workspace'],
+                    default => ['type' => '', 'resource' => $domain . ':*'],
+                };
+                $results[$action] = $this->permissions->decision($grants, $action, $target + $context);
+            }
+        }
+        $this->json(['data' => $results]);
     }
 
     public function store(): never

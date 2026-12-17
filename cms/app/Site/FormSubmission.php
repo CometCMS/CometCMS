@@ -35,13 +35,29 @@ final class FormSubmission
         private readonly ContentRepository $content,
         private readonly ?RateLimiter $limiter = null,
         private readonly ?FormCaptcha $captcha = null,
+        private readonly bool $publicRequest = false,
     ) {}
+
+    /** Walk from the nearest proxy, ignoring untrusted forwarding headers. */
+    public static function visitor(array $server): string
+    {
+        $ip = (string) ($server['REMOTE_ADDR'] ?? 'unknown');
+        $trusted = comet_config('site.forms.trusted_proxies', []);
+        if (!is_array($trusted) || !in_array($ip, $trusted, true)) return $ip;
+        foreach (array_reverse(explode(',', (string) ($server['HTTP_X_FORWARDED_FOR'] ?? ''))) as $hop) {
+            $hop = trim($hop);
+            if (!filter_var($hop, FILTER_VALIDATE_IP)) break;
+            $ip = $hop;
+            if (!in_array($ip, $trusted, true)) break;
+        }
+        return $ip;
+    }
 
     public static function make(SiteRepository $site): self
     {
         $workspace = $site->workspace();
 
-        return new self($site, new FormRepository($site), ContentRepository::make($workspace), new RateLimiter($workspace->path('cache') . '/form-limits'));
+        return new self($site, new FormRepository($site), ContentRepository::make($workspace), new RateLimiter($workspace->path('cache') . '/form-limits'), publicRequest: true);
     }
 
     /**
@@ -51,14 +67,31 @@ final class FormSubmission
      */
     public function submit(array $form, array $input, string $visitor, string $locale = '', array $files = []): array
     {
-        // Bots that fill in every input are told it worked, and nothing is stored.
+        $settings = FormSpamSettings::normalize($form['spam'] ?? []);
+        $form['spam'] = $settings;
+        $folder = new FormSpamFolder($this->site);
+        $token = $input['_form_token'] ?? null;
         $honeypot = $input[self::HONEYPOT] ?? '';
-        if (!is_string($honeypot) || trim($honeypot) !== '') {
+        $dynamic = is_string($token) ? ($input[FormToken::trap($token)] ?? '') : '';
+        if (!is_string($honeypot) || trim($honeypot) !== '' || !is_string($dynamic) || trim($dynamic) !== '') {
+            $folder->count('blocked');
             return ['status' => self::SENT];
         }
 
-        if ($this->limiter !== null && $this->limiter->hit('form:' . $form['id'], $visitor, max(1, (int) comet_config('site.forms.rate_limit_attempts', 5)), max(60, (int) comet_config('site.forms.rate_limit_window_seconds', 600)))) {
+        $limit = $settings['attempts'] ?? max(1, (int) comet_config('site.forms.rate_limit_attempts', 5));
+        $window = max(60, (int) comet_config('site.forms.rate_limit_window_seconds', 600));
+        if ($this->limiter && ($this->limiter->hit('form:' . $form['id'], $visitor, $limit, $window)
+            || $this->limiter->hit('all-forms', $visitor, max($limit, (int) comet_config('site.forms.workspace_attempts', 20)), $window))) {
+            $folder->count('limited');
             return ['status' => self::ERROR, 'errors' => ['form' => 'Too many submissions. Please try again later.']];
+        }
+
+        $tokens = new FormToken($this->site->workspace());
+        $age = $tokens->age($form['id'], $token);
+        $expired = ['status' => self::ERROR, 'errors' => ['form' => 'Please reload the form and try again.']];
+        if ($settings['tokens'] && ($this->publicRequest || $token !== null) && $age === null) {
+            $folder->count('blocked');
+            return $expired;
         }
 
         $type = $this->site->types()[$form['type']] ?? null;
@@ -67,7 +100,10 @@ final class FormSubmission
             return ['status' => self::ERROR, 'errors' => ['form' => 'This form is not available.']];
         }
 
-        if (!($this->captcha ?? new FormCaptcha($this->site))->verify($form, $input, $visitor)) {
+        $captcha = $this->captcha ?? new FormCaptcha($this->site);
+        $adaptive = $settings['adaptive'] && $form['captcha'] !== 'none';
+        if (!$adaptive && !$captcha->verify($form, $input, $visitor)) {
+            $folder->count('blocked');
             return ['status' => self::ERROR, 'errors' => ['captcha' => 'Spam verification failed. Please reload the form and try again.']];
         }
 
@@ -95,6 +131,10 @@ final class FormSubmission
             return ['status' => self::ERROR, 'errors' => $errors];
         }
 
+        $text = [];
+        foreach ($inputs as $field) {
+            if (in_array($field['config']['type'] ?? 'text', ['text', 'textarea', 'markdown'], true)) $text[] = $payload[$field['key']];
+        }
         if (trim((string) ($payload['title'] ?? '')) === '') {
             $payload['title'] = $form['name'] . ' – ' . gmdate('Y-m-d H:i:s');
         }
@@ -105,7 +145,32 @@ final class FormSubmission
         $uploads = new FormUploads($this->site->workspace());
         $saved = false;
         try {
-            $payload = array_replace($payload, $uploads->store($inputs, $files));
+            $attachments = $uploads->store($inputs, $files);
+            $payload = array_replace($payload, $attachments);
+            $this->content->validateSubmission($form['type'], $payload);
+            $assessment = (new FormSpamAnalyzer($this->site->workspace(), $tokens))->assess($settings, $text, $visitor, $age, $age !== null ? $token : null);
+            $score = $assessment['score'];
+            $hold = $score >= $settings['threshold'];
+            if ($adaptive && $hold && $score < 90 && $captcha->configured($form['captcha'])) {
+                if ($captcha->verify($form, $input, $visitor)) {
+                    $hold = false;
+                } elseif (isset($input['_adaptive'])) {
+                    return ['status' => self::ERROR, 'errors' => ['captcha' => 'Complete spam verification.']];
+                }
+            }
+            if ($settings['tokens'] && $age !== null && !$tokens->consume($token)) {
+                $folder->count('blocked');
+                return $expired;
+            }
+            if ($hold) {
+                if ($score >= 90 && $settings['discard']) {
+                    $folder->count('blocked');
+                } else {
+                    $folder->hold($form, $payload, $assessment, array_merge([], ...array_values($attachments)));
+                    $folder->count('held');
+                }
+                return ['status' => self::SENT];
+            }
             $entry = $this->content->save($form['type'], $payload, ['id' => null, 'username' => 'Website form: ' . $form['name']]);
             $saved = true;
         } catch (ValidationException $e) {
@@ -116,6 +181,7 @@ final class FormSubmission
             }
         }
 
+        $folder->count('accepted');
         (new Logger())->info('site.form_submitted', ['form' => $form['id'], 'type' => $form['type'], 'slug' => (string) ($entry['id'] ?? '')]);
 
         return ['status' => self::SENT, 'entry' => $entry];

@@ -29,7 +29,8 @@ function allowsOwn(grants, action, resource) {
   function matchesResource(grant) {
     if (resource === null) return true
     const resources = grant.resources ?? []
-    return resources.some((r) => globMatch(r, resource))
+    const candidates = Array.isArray(resource) ? resource : [resource]
+    return resources.some((r) => candidates.some((candidate) => globMatch(r, candidate)))
   }
 
   const matches = (grant) => matchesAction(grant) && matchesResource(grant)

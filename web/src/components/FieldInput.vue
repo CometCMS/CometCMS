@@ -117,14 +117,21 @@
   </div>
 
   <!-- text / slug / number -->
-  <input
-    v-else-if="['text', 'slug', 'number'].includes(config.type)"
-    :type="config.type === 'number' ? 'number' : 'text'"
-    :name="name"
-    :value="modelValue ?? ''"
-    class="form-input w-full rounded-lg border-slate-300 text-sm"
-    @input="$emit('update:modelValue', $event.target.value)"
-  />
+  <div v-else-if="['text', 'slug', 'number'].includes(config.type)" class="relative">
+    <input
+      :type="config.type === 'number' ? 'number' : 'text'"
+      :name="name"
+      :value="modelValue ?? ''"
+      class="form-input w-full rounded-lg border-slate-300 text-sm"
+      :class="{ 'pr-10': externalUrl }"
+      @input="$emit('update:modelValue', $event.target.value)"
+    />
+    <a v-if="externalUrl" :href="externalUrl" target="_blank" rel="noopener noreferrer"
+      class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-500 hover:text-theme-600"
+      :aria-label="t('fieldInput.openUrl')" :title="t('fieldInput.openUrl')">
+      <Icon icon="mdi:open-in-new" class="h-4 w-4" />
+    </a>
+  </div>
 
   <!-- range -->
   <div v-else-if="config.type === 'range'" class="space-y-2">
@@ -156,63 +163,40 @@
     v-else-if="config.type === 'textarea'"
     :name="name"
     :value="modelValue ?? ''"
-    rows="4"
-    class="form-textarea w-full rounded-lg border-slate-300 text-sm font-mono"
+    rows="3"
+    class="form-textarea block w-full min-h-20 max-h-96 rounded-lg border-slate-300 text-sm [field-sizing:content]"
     @input="$emit('update:modelValue', $event.target.value)"
   />
 
   <!-- markdown / html -->
-  <div v-else-if="['markdown', 'html'].includes(config.type)" class="space-y-1.5">
-    <div class="flex items-center justify-end gap-1">
-      <button
-        type="button"
-        class="text-xs px-2.5 py-1 rounded-md border transition-colors"
-        :class="
-          richTextMode === 'visual'
-            ? 'border-theme-400 bg-theme-50 text-theme-700 font-medium'
-            : 'border-slate-200 text-slate-500 hover:border-slate-300'
-        "
-        @click="setRichTextMode('visual')"
-        :aria-pressed="richTextMode === 'visual'"
-      >
-        {{ t("editor.visual") }}
-      </button>
-      <button
-        type="button"
-        class="text-xs px-2.5 py-1 rounded-md border transition-colors"
-        :class="
-          richTextMode === 'raw'
-            ? 'border-theme-400 bg-theme-50 text-theme-700 font-medium'
-            : 'border-slate-200 text-slate-500 hover:border-slate-300'
-        "
-        @click="setRichTextMode('raw')"
-        :aria-pressed="richTextMode === 'raw'"
-      >
-        {{ t("editor.raw") }}
-      </button>
-    </div>
-
-    <textarea
-      v-if="richTextMode === 'raw'"
-      :name="name"
-      :value="modelValue ?? ''"
-      rows="10"
-      class="form-textarea w-full rounded-lg border-slate-300 text-sm font-mono"
-      @input="$emit('update:modelValue', $event.target.value)"
-    />
-
-    <div
-      v-else
-      class="rounded-lg border border-slate-300 overflow-hidden focus-within:border-theme-400 focus-within:ring-1 focus-within:ring-theme-400"
-    >
-      <RichTextToolbar ref="richTextToolbar" :editor="editor" class="border-b border-slate-200 p-1.5" />
-      <EditorContent :editor="editor" class="tiptap-content" />
-    </div>
+  <div v-else-if="isRichTextField" ref="richRoot" class="rich-root rounded-lg border border-slate-300 bg-white focus-within:border-theme-400 focus-within:ring-1 focus-within:ring-theme-400"
+    @fullscreenchange="expanded = documentIsFullscreen()">
+    <RichTextToolbar ref="richTextToolbar" :editor="editor" :raw="richTextMode === 'raw'"
+      class="rich-toolbar sticky z-10 rounded-t-lg border-b border-slate-200 bg-white">
+      <div class="ml-auto flex items-center gap-1">
+        <button v-for="mode in ['visual', 'raw']" :key="mode" type="button"
+          class="rounded-md px-2 py-1 text-xs transition-colors"
+          :class="richTextMode === mode ? 'bg-theme-100 font-medium text-theme-700' : 'text-slate-500 hover:bg-slate-200'"
+          :aria-pressed="richTextMode === mode" @click="setRichTextMode(mode)">
+          {{ t('editor.' + mode) }}
+        </button>
+        <button v-if="canExpand" type="button" class="rounded p-1 text-slate-500 hover:bg-slate-200"
+          :aria-label="t(expanded ? 'editor.collapse' : 'editor.expand')" :title="t(expanded ? 'editor.collapse' : 'editor.expand')"
+          @click="toggleFullscreen">
+          <Icon :icon="expanded ? 'mdi:fullscreen-exit' : 'mdi:fullscreen'" class="h-5 w-5" />
+        </button>
+      </div>
+    </RichTextToolbar>
+    <textarea v-if="richTextMode === 'raw'" :name="name" :value="modelValue ?? ''" rows="10"
+      class="form-textarea block w-full rounded-b-lg border-0 font-mono text-sm focus:ring-0"
+      @input="$emit('update:modelValue', $event.target.value)" />
+    <EditorContent v-else :editor="editor" class="tiptap-content" />
   </div>
 
   <!-- boolean -->
   <ToggleSwitch
     v-else-if="config.type === 'boolean'"
+    :aria-label="config.label || name"
     :model-value="!!modelValue"
     @update:model-value="$emit('update:modelValue', $event)"
   />
@@ -240,6 +224,7 @@
   <!-- select -->
   <SearchableSelect
     v-else-if="config.type === 'select' && config.multiple"
+    :aria-label="config.label || name"
     :options="selectInputOptions"
     :model-value="normalizeChoiceValues(modelValue)"
     :multiple="true"
@@ -250,11 +235,12 @@
   <select
     v-else-if="config.type === 'select'"
     :name="name"
+    :aria-label="config.label || name"
     :value="normalizeChoiceValue(modelValue) ?? ''"
     class="form-select w-full rounded-lg border-slate-300 text-sm"
     @change="$emit('update:modelValue', $event.target.value)"
   >
-    <option value="">— select —</option>
+    <option value="">{{ t("fieldValue.select") }}</option>
     <option v-for="opt in selectInputOptions" :key="opt.value" :value="opt.value">
       {{ opt.label }}
     </option>
@@ -277,199 +263,54 @@
   </div>
 
   <!-- media -->
-  <div v-else-if="config.type === 'media'" class="space-y-2">
-    <div class="flex items-start" :class="compact ? 'gap-2' : 'gap-3'">
-      <div
-        v-if="config.multiple"
-        class="grid h-24 w-24 shrink-0 grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 transition-colors"
-        :class="
-          isMediaDropActive
-            ? 'border-theme-400 bg-theme-50 ring-2 ring-theme-200'
-            : ''
-        "
-        @dragenter.prevent="onMediaDragEnter"
-        @dragover.prevent="onMediaDragOver"
-        @dragleave.prevent="onMediaDragLeave"
-        @drop.prevent="onMediaDrop"
-      >
-        <button
-          v-for="file in mediaPreviewTiles"
-          :key="file"
-          type="button"
-          class="overflow-hidden rounded-md bg-slate-200 flex items-center justify-center"
-          :title="`Preview ${file}`"
-          @click.stop="openMediaPreview(file)"
-        >
-          <img
-            v-if="isImage(file)"
-            :src="mediaThumbUrl(file)"
-            class="h-full w-full object-cover"
-            :alt="file"
-          />
-          <Icon v-else v-bind="getFileIcon(file)" class="w-5 h-5" />
+  <div v-else-if="config.type === 'media'" class="space-y-2 rounded-lg"
+    :class="{ 'ring-2 ring-theme-400': isMediaDropActive }"
+    @dragenter.prevent="onMediaDragEnter" @dragover.prevent="onMediaDragOver"
+    @dragleave.prevent="onMediaDragLeave" @drop.prevent="onMediaDrop">
+    <button v-if="!mediaValues.length" data-media-picker type="button" class="group/drop block w-full rounded-lg"
+      :disabled="mediaUploading" @click="pickerOpen = true">
+      <MediaDropPrompt :multiple="!!config.multiple" :compact="compact" />
+    </button>
+    <div v-else class="grid gap-2" :class="config.multiple ? 'grid-cols-[repeat(auto-fill,minmax(min(6.5rem,100%),1fr))]' : 'grid-cols-1'">
+      <div v-for="(file, index) in mediaValues" :key="file"
+        class="relative min-w-0 rounded-lg border border-slate-200 bg-slate-50"
+        :class="{ 'ring-2 ring-theme-400': reorderDropIdx === index && reorderDragIdx !== index }"
+        :draggable="!!config.multiple" @dragstart="onMediaItemDragStart(index, $event)"
+        @dragover.prevent="reorderDragIdx >= 0 && (reorderDropIdx = index)"
+        @dragend="onMediaItemDragEnd" @drop.prevent="onMediaItemDrop(index)">
+        <button type="button" class="flex w-full items-center justify-center overflow-hidden rounded-t-lg bg-slate-100"
+          :class="config.multiple ? 'aspect-square cursor-grab' : compact ? 'h-24' : 'h-44'"
+          :title="file" :aria-label="t('fieldInput.preview', { file })" @click="openMediaPreview(file)">
+          <img v-if="isImage(file)" :src="mediaThumbUrl(file)" :alt="file" draggable="false" class="h-full w-full" :class="config.multiple ? 'object-cover' : 'object-contain'" />
+          <Icon v-else v-bind="getFileIcon(file)" class="h-9 w-9" />
         </button>
-        <div
-          v-if="mediaPreviewOverflow > 0"
-          class="rounded-md bg-ink-900/75 text-white text-xs font-semibold flex items-center justify-center"
-        >
-          +{{ mediaPreviewOverflow }}
-        </div>
-        <div
-          v-for="index in mediaPreviewEmptyTiles"
-          :key="`media-empty-${index}`"
-          class="rounded-md bg-slate-200/70"
-        ></div>
-      </div>
-
-      <div
-        v-else
-        class="rounded-lg border border-slate-200 bg-slate-100 overflow-hidden flex items-center justify-center shrink-0 transition-colors"
-        :class="[
-          compact ? 'h-12 w-12' : 'h-24 w-24',
-          isMediaDropActive
-            ? 'border-theme-400 bg-theme-50 ring-2 ring-theme-200'
-            : '',
-        ]"
-        @dragenter.prevent="onMediaDragEnter"
-        @dragover.prevent="onMediaDragOver"
-        @dragleave.prevent="onMediaDragLeave"
-        @drop.prevent="onMediaDrop"
-      >
-        <button
-          v-if="mediaValues.length > 0"
-          type="button"
-          class="h-full w-full"
-          :title="`Preview ${mediaValues[0]}`"
-          @click.stop="openMediaPreview(mediaValues[0])"
-        >
-          <img
-            v-if="isImage(mediaValues[0])"
-            :src="mediaThumbUrl(mediaValues[0])"
-            class="w-full h-full object-cover"
-            :alt="String(mediaValues[0])"
-          />
-          <span
-            v-else
-            class="flex h-full w-full items-center justify-center"
-          >
-            <Icon v-bind="getFileIcon(mediaValues[0])" :class="compact ? 'h-5 w-5' : 'h-8 w-8'" />
-          </span>
-        </button>
-        <Icon v-else icon="mdi:image-outline" class="text-slate-400" :class="compact ? 'h-5 w-5' : 'h-8 w-8'" />
-      </div>
-
-      <div class="min-w-0 flex-1" :class="compact ? 'space-y-1' : 'space-y-2'">
-        <input
-          v-for="file in mediaValues"
-          :key="file"
-          type="hidden"
-          :name="`${name}[]`"
-          :value="file"
-        />
-        <input
-          v-if="mediaValues.length === 0"
-          type="hidden"
-          :name="name"
-          value=""
-        />
-        <p
-          class="text-slate-700 truncate"
-          :class="compact ? 'text-xs' : 'text-sm'"
-          :title="String(modelValue ?? '')"
-        >
-          {{ mediaLabel }}
-        </p>
-        <div class="flex flex-wrap" :class="compact ? 'gap-1' : 'gap-2'">
-          <button
-            type="button"
-            class="btn-secondary"
-            :class="[
-              { 'btn-sm': compact },
-              isMediaDropActive ? 'ring-2 ring-theme-300 ring-offset-1' : '',
-            ]"
-            :disabled="mediaUploading"
-            @click="pickerOpen = true"
-            @dragenter.prevent="onMediaDragEnter"
-            @dragover.prevent="onMediaDragOver"
-            @dragleave.prevent="onMediaDragLeave"
-            @drop.prevent="onMediaDrop"
-          >
-            {{ config.multiple ? t("fieldInput.chooseMediaFiles") : t("fieldInput.chooseMedia") }}
+        <div class="flex flex-wrap items-center justify-center gap-1 p-1 text-xs text-slate-600">
+          <span class="w-full truncate px-1" :title="file">{{ file }}</span>
+          <template v-if="config.multiple">
+            <button v-for="step in [-1, 1]" :key="step" type="button" class="rounded p-1.5 hover:bg-slate-200 disabled:opacity-30"
+              :disabled="!mediaValues[index + step]" :aria-label="t(step < 0 ? 'fieldInput.moveUp' : 'fieldInput.moveDown')"
+              @click="moveMedia(index, index + step)">
+              <Icon :icon="step < 0 ? 'mdi:arrow-left' : 'mdi:arrow-right'" class="h-4 w-4" />
+            </button>
+          </template>
+          <button v-else data-media-picker type="button" class="mr-auto rounded px-2 py-1 font-medium text-theme-700 hover:bg-theme-50" :disabled="mediaUploading" @click="pickerOpen = true">
+            {{ t('fieldInput.replace') }}
           </button>
-          <button
-            v-if="mediaValues.length > 0"
-            type="button"
-            class="btn-secondary"
-            :class="{ 'btn-sm': compact }"
-            @click="$emit('update:modelValue', [])"
-          >
-            {{ t("fieldInput.clear") }}
+          <button type="button" class="rounded p-1.5 hover:bg-red-50 hover:text-red-600" :aria-label="t('fieldInput.removeFile', { file })" @click="removeMediaItem(index)">
+            <Icon icon="mdi:close" class="h-4 w-4" />
           </button>
         </div>
-        <p v-if="mediaUploading" class="text-xs text-theme-700">
-          {{ t("fieldInput.uploadingDropped") }}
-        </p>
-        <p v-else-if="isMediaDropActive" class="text-xs text-theme-700">
-          {{ t("fieldInput.dropToSelect") }}
-        </p>
-        <p v-if="mediaUploadError" class="text-xs text-red-600">
-          {{ mediaUploadError }}
-        </p>
       </div>
+      <button v-if="config.multiple" type="button" class="flex min-h-24 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 p-2 text-xs text-theme-700 hover:border-theme-500"
+        :disabled="mediaUploading" @click="pickerOpen = true">
+        <Icon icon="mdi:plus" class="h-6 w-6" />{{ t('fieldInput.chooseMediaFiles') }}
+      </button>
     </div>
-
-    <!-- Reorderable selected files list (multiple mode) -->
-    <div
-      v-if="config.multiple && mediaValues.length > 0"
-      class="overflow-hidden rounded-lg border border-slate-200"
-    >
-      <div
-        v-for="(file, index) in mediaValues"
-        :key="file"
-        class="flex items-center gap-2 border-b border-slate-100 bg-white px-2 py-1.5 last:border-0 transition-colors"
-        :class="
-          reorderDropIdx === index && reorderDragIdx !== index
-            ? 'bg-theme-50 ring-1 ring-inset ring-theme-300'
-            : ''
-        "
-        draggable="true"
-        @dragstart="onMediaItemDragStart(index, $event)"
-        @dragover.prevent="reorderDropIdx = index"
-        @dragend="onMediaItemDragEnd"
-        @drop.prevent="onMediaItemDrop(index)"
-      >
-        <Icon
-          icon="mdi:drag-vertical"
-          class="h-4 w-4 shrink-0 cursor-grab text-slate-400 active:cursor-grabbing"
-        />
-        <button
-          type="button"
-          class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100"
-          :title="`Preview ${file}`"
-          @click.stop="openMediaPreview(file)"
-        >
-          <img
-            v-if="isImage(file)"
-            :src="mediaThumbUrl(file)"
-            :alt="file"
-            class="h-full w-full object-cover"
-          />
-          <Icon v-else v-bind="getFileIcon(file)" class="h-4 w-4" />
-        </button>
-        <span
-          class="min-w-0 flex-1 truncate text-xs text-slate-700"
-          :title="file"
-          >{{ file }}</span
-        >
-        <button
-          type="button"
-          class="shrink-0 text-slate-400 transition-colors hover:text-red-500"
-          @click="removeMediaItem(index)"
-        >
-          <Icon icon="mdi:close" class="h-4 w-4" />
-        </button>
-      </div>
-    </div>
+    <button v-if="config.multiple && mediaValues.length" type="button" class="text-xs text-slate-500 hover:text-red-600" @click="$emit('update:modelValue', [])">{{ t('fieldInput.clear') }}</button>
+    <p v-if="mediaUploading || isMediaDropActive" role="status" class="text-xs text-theme-700">
+      {{ t(mediaUploading ? 'fieldInput.uploadingDropped' : 'fieldInput.dropToSelect') }}
+    </p>
+    <p v-if="mediaUploadError" role="alert" class="text-xs text-red-600">{{ mediaUploadError }}</p>
 
     <MediaPickerModal
       v-if="pickerOpen"
@@ -674,6 +515,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import MediaDropPrompt from "./MediaDropPrompt.vue";
 import MediaPickerModal from "./MediaPickerModal.vue";
 import SearchableSelect from "./SearchableSelect.vue";
 import ToggleSwitch from "./ToggleSwitch.vue";
@@ -716,6 +558,15 @@ const languages = useLanguages();
 const config = computed(() => resolveLocalizedTree(props.config, props.locale || languages.defaultLocale.value, languages.defaultLocale.value));
 
 const emit = defineEmits(["update:modelValue"]);
+const externalUrl = computed(() => {
+  if (config.value.type !== "text" || typeof props.modelValue !== "string" || !/^https?:\/\//i.test(props.modelValue)) return "";
+  try {
+    const url = new URL(props.modelValue);
+    return ["http:", "https:"].includes(url.protocol) ? url.href : "";
+  } catch {
+    return "";
+  }
+});
 const pickerOpen = ref(false);
 const mediaPreviewFile = ref("");
 const mediaUploadError = ref("");
@@ -726,6 +577,21 @@ const isMediaDropActive = computed(() => mediaDragDepth.value > 0);
 // ---- Rich text visual editor ----
 const richTextMode = ref("visual");
 const richTextToolbar = ref(null);
+const richRoot = ref(null);
+const expanded = ref(false);
+const canExpand = typeof document !== "undefined" && document.fullscreenEnabled;
+function documentIsFullscreen() {
+  return document.fullscreenElement === richRoot.value;
+}
+async function toggleFullscreen() {
+  try {
+    if (documentIsFullscreen()) await document.exitFullscreen();
+    else await richRoot.value.requestFullscreen();
+  } catch {
+    // Embedded editors can lose fullscreen permission while open.
+    expanded.value = documentIsFullscreen();
+  }
+}
 
 const isRichTextField = computed(() =>
   ["markdown", "html"].includes(config.value.type),
@@ -969,14 +835,16 @@ function onMediaItemDragEnd() {
 }
 
 function onMediaItemDrop(index) {
-  const from = reorderDragIdx.value;
+  moveMedia(reorderDragIdx.value, index);
+  onMediaItemDragEnd();
+}
+
+function moveMedia(from, index) {
   if (from < 0 || from === index) return;
   const arr = [...mediaValues.value];
   const [item] = arr.splice(from, 1);
   arr.splice(index, 0, item);
   emit("update:modelValue", arr);
-  reorderDragIdx.value = -1;
-  reorderDropIdx.value = -1;
 }
 
 function removeMediaItem(index) {
@@ -1015,9 +883,9 @@ async function onMediaDrop(event) {
   const dropped = Array.from(event.dataTransfer?.files ?? []);
   mediaDragDepth.value = 0;
 
-  if (dropped.length === 0) return;
+  if (!dropped.length || mediaUploading.value) return;
 
-  await uploadDroppedMedia(dropped);
+  await uploadDroppedMedia(config.value.multiple ? dropped : dropped.slice(0, 1));
 }
 
 async function uploadDroppedMedia(files) {
@@ -1043,7 +911,7 @@ async function uploadDroppedMedia(files) {
 
     emit(
       "update:modelValue",
-      config.value.multiple ? uploadedNames : uploadedNames.slice(0, 1),
+      config.value.multiple ? [...new Set([...mediaValues.value, ...uploadedNames])] : uploadedNames.slice(0, 1),
     );
   } catch (err) {
     mediaUploadError.value = err.message ?? t("fieldInput.uploadFailed");
@@ -1053,26 +921,6 @@ async function uploadDroppedMedia(files) {
 }
 
 const mediaValues = computed(() => normalizeMediaValues(props.modelValue));
-const mediaLabel = computed(() => {
-  if (mediaValues.value.length === 0) return t("fieldInput.noMedia");
-  if (config.value.multiple)
-    return t(mediaValues.value.length === 1 ? "fieldInput.mediaSelectedOne" : "fieldInput.mediaSelectedMany", { count: mediaValues.value.length });
-  return mediaValues.value[0];
-});
-const mediaPreviewTiles = computed(() =>
-  mediaValues.value.slice(0, mediaValues.value.length > 4 ? 3 : 4),
-);
-const mediaPreviewOverflow = computed(() =>
-  Math.max(mediaValues.value.length - mediaPreviewTiles.value.length, 0),
-);
-const mediaPreviewEmptyTiles = computed(() =>
-  Math.max(
-    4 -
-      mediaPreviewTiles.value.length -
-      (mediaPreviewOverflow.value > 0 ? 1 : 0),
-    0,
-  ),
-);
 const mediaPreviewUrl = computed(() => mediaUrl(mediaPreviewFile.value));
 const mediaPreviewIsImage = computed(() => isImage(mediaPreviewFile.value));
 const selectInputOptions = computed(() => selectOptions(config.value.options));
@@ -1262,6 +1110,11 @@ const subFieldGridCols = computed(() => {
 </script>
 
 <style scoped>
+.rich-toolbar { top: var(--field-toolbar-top, 0); }
+.rich-root:fullscreen { overflow: auto; padding: 0 max(1rem, (100% - 55rem) / 2); }
+.rich-root:fullscreen .rich-toolbar { top: 0; }
+.rich-root:fullscreen textarea, .rich-root:fullscreen :deep(.ProseMirror) { min-height: calc(100dvh - 5rem); }
+
 .tiptap-content :deep(.ProseMirror) {
   @apply p-3 min-h-[16rem] text-sm text-slate-800 outline-none;
 }

@@ -27,8 +27,13 @@ final class ContentTypesController extends BaseController
 
     public function index(): never
     {
-        $this->requirePermission('schema.read', ['type' => 'schema']);
-        $this->json(['data' => $this->types->all(), 'meta' => ['field_types' => $this->fields->names()]]);
+        $user = $this->requirePermission('schema.read', ['type' => 'schema']);
+        $visible = $this->itemFilter($user, 'schema.read', ['type' => 'schema']);
+        $types = $this->types->all();
+        if ($visible !== null) {
+            $types = array_values(array_filter($types, static fn(array $type): bool => $visible(['name' => $type['name']])));
+        }
+        $this->json(['data' => $types, 'meta' => ['field_types' => $this->fields->names()]]);
     }
 
     public function show(string $name): never
@@ -38,12 +43,12 @@ final class ContentTypesController extends BaseController
         }
 
         $user = $this->requireUser();
-        $canReadSchema = $this->permissions->allows($user, 'schema.read', [
+        $canReadSchema = $this->can($user, 'schema.read', [
             'type' => 'schema',
             'name' => $name,
             'principal' => $user,
         ]);
-        $canReadContent = $this->permissions->allows($user, 'content.read', [
+        $canReadContent = $this->can($user, 'content.read', [
             'type' => 'content',
             'collection' => $name,
             'principal' => $user,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_TEMPLATE, FRAME_NONE, conditionFields, conditionLabel, conditionOps, conditionValueOptions, defaultTemplate, frameComponents,
-  initialConditionValue, parseConditionValue,
+  assignmentMode, initialConditionValue, isAutomatic, parseConditionValue, withAssignment,
   frameLabel, reasonLabel, templateById, templateList, usesTemplates, withTemplate, withTemplateMoved, withoutTemplate,
 } from './templates.js'
 
@@ -14,6 +14,8 @@ describe('templates', () => {
   it('starts every page kind with the default template', () => {
     expect(templateList({}, 'blog', 'detail')).toEqual([defaultTemplate()])
     expect(templateList({ blog: { detail: [tips, defaultTemplate()] } }, 'blog', 'detail')).toEqual([tips, defaultTemplate()])
+    // List pages have one layout: stored extras are ignored.
+    expect(templateList({ blog: { index: [tips, defaultTemplate()] } }, 'blog', 'index')).toEqual([defaultTemplate()])
     expect(templateById({}, 'blog', 'detail', 'missing').id).toBe(DEFAULT_TEMPLATE)
   })
 
@@ -99,5 +101,29 @@ describe('usesTemplates', () => {
     expect(usesTemplates({}, 'blog', 'detail')).toBe(false)
     expect(usesTemplates({ blog: { detail: [defaultTemplate()] } }, 'blog', 'detail')).toBe(false)
     expect(usesTemplates({ blog: { detail: [tips, defaultTemplate()] } }, 'blog', 'detail')).toBe(true)
+  })
+})
+
+describe('layout assignment', () => {
+  const selection = [{ field: 'uid', op: 'equals', value: ['a', 'b'] }]
+
+  it('names how a layout finds its pages from its stored form', () => {
+    expect(assignmentMode({ ...tips, manual: true })).toBe('picked')
+    expect(assignmentMode({ ...tips, conditions: selection })).toBe('selected')
+    expect(assignmentMode(tips)).toBe('rules')
+    expect(assignmentMode({ ...tips, conditions: [...selection, ...tips.conditions] })).toBe('rules')
+    expect(assignmentMode({ ...tips, conditions: [] })).toBe('rules')
+    expect([tips, { ...tips, manual: true }, defaultTemplate()].map(isAutomatic)).toEqual([true, false, false])
+  })
+
+  it('switches back and forth without losing what was set up', () => {
+    const stored = { blog: { detail: [tips, defaultTemplate()] } }
+    const change = (templates, changes) => withTemplate(templates, 'blog', 'detail', 'tips', changes)
+    const picked = change(stored, withAssignment(tips, 'picked'))
+    expect(picked.blog.detail[0]).toEqual({ ...tips, manual: true })
+    expect(JSON.stringify(change(picked, withAssignment(picked.blog.detail[0], 'rules')))).toBe(JSON.stringify(stored))
+    expect(withAssignment(tips, 'selected').conditions).toEqual([{ field: 'uid', op: 'equals', value: [] }])
+    expect(withAssignment(tips, 'selected', { previous: selection }).conditions).toBe(selection)
+    expect(withAssignment({ ...tips, conditions: selection }, 'rules', { firstRule: tips.conditions[0] }).conditions).toEqual(tips.conditions)
   })
 })

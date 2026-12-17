@@ -18,7 +18,7 @@ use CometCMS\Localization\LanguageSettings;
  * are titled with the form's name and the time they arrived.
  * Layouts place a form with a "form" element.
  *
- * Spam protection: a honeypot, a per-visitor rate limit and optional
+ * Spam protection includes native scoring, quarantine and optional
  * Cloudflare Turnstile or Google reCAPTCHA v2/v3 verification.
  */
 final class FormRepository
@@ -135,6 +135,7 @@ final class FormRepository
             'success_message' => LocalizedValue::normalize($input['success_message'] ?? '', static fn(mixed $v): string => self::text($v, 1000), (new LanguageSettings())->all()['locales']),
             'error_message' => LocalizedValue::normalize($input['error_message'] ?? '', static fn(mixed $v): string => self::text($v, 1000), (new LanguageSettings())->all()['locales']),
             'status' => in_array($input['status'] ?? '', self::STATUSES, true) ? $input['status'] : 'draft',
+            'spam' => FormSpamSettings::normalize($input['spam'] ?? []),
             'captcha' => in_array($input['captcha'] ?? '', self::CAPTCHAS, true) ? $input['captcha'] : 'none',
         ];
     }

@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
-const STORAGE_KEY = 'cometcms-builder-panels-v2'
+const STORAGE_KEY = 'cometcms-builder-panels-v3'
 const DOCKS = ['left', 'right']
 const MODES = [...DOCKS, 'floating']
 const RAIL_WIDTH = 52
@@ -16,18 +16,20 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 
 /**
  * One panel per dock, with independent floating windows inside the editor.
+ * `docked` panels are open at first; `sides` is where the others dock, if not on the left.
  * Docking onto an occupied side replaces the panel there; it stays one click away on the rail.
  */
-export function useBuilderPanels({ area, ids, docked = { left: 'add', right: 'inspector' }, initial = null, storage } = {}) {
+export function useBuilderPanels({ area, ids, docked = { left: 'add' }, sides = { outline: 'right' }, initial = null, storage } = {}) {
   if (storage === undefined) {
     try { storage = globalThis.localStorage } catch { storage = null }
   }
   const bounds = ref({ width: globalThis.innerWidth ?? 1280, height: Math.max(1, (globalThis.innerHeight ?? 856) - 48) })
   /** The layout a first visit starts with. */
   const defaults = () => Object.fromEntries(ids.map((id, index) => {
-    const side = DOCKS.find((key) => docked[key] === id)
+    const opened = DOCKS.find((key) => docked[key] === id)
+    const side = opened ?? sides[id] ?? 'left'
     return [id, {
-      open: !!side, mode: side ?? 'left', dock: side ?? 'left', width: Math.max(minimumWidth(id), 320),
+      open: !!opened, mode: side, dock: side, width: Math.max(minimumWidth(id), 320),
       height: 560, x: RAIL_WIDTH + 24 + index * 24, y: 24 + index * 24, z: index,
     }]
   }))

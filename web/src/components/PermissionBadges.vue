@@ -17,6 +17,9 @@
           class="inline-block rounded px-1.5 py-0.5 text-xs font-medium leading-none"
           :class="group.badgeClass"
         >
+          <strong v-if="badge.denied" class="text-red-700"
+            >{{ t("access.deny") }} ·
+          </strong>
           {{ badge.label
           }}<span v-if="badge.scope" class="ml-0.5 opacity-60">
             · {{ badge.scope }}</span
@@ -83,13 +86,26 @@ const groups = computed(() => {
   const areaMap = new Map();
 
   for (const grant of props.permissions) {
-    const scope = formatScope(grant.resources);
+    const scope = [
+      formatScope(grant.resources),
+      grant.fields && t("perm.fields") + " (" + grant.fields.join(", ") + ")",
+      grant.conditions && JSON.stringify(grant.conditions),
+    ]
+      .filter(Boolean)
+      .join(" · ");
     for (const action of grant.actions ?? []) {
       const area = permissionArea(action);
       if (!areaMap.has(area)) areaMap.set(area, new Map());
-      const key = scope ? `${action}@${scope}` : action;
+      const key = JSON.stringify([grant.effect, action, scope]);
       if (!areaMap.get(area).has(key)) {
-        areaMap.get(area).set(key, { key, label: permissionActionLabel(action), scope });
+        areaMap
+          .get(area)
+          .set(key, {
+            key,
+            label: permissionActionLabel(action),
+            scope,
+            denied: grant.effect === "deny",
+          });
       }
     }
   }

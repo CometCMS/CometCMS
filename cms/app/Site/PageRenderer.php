@@ -239,7 +239,7 @@ final class PageRenderer
         $url = $this->ctx->entryUrl($name, $entry) ?? $this->ctx->homeUrl();
         $state = $this->state($entry, $type, $url, 1, $this->entryAlternates($type, $entry));
         $state['template'] = $template;
-        $main = $this->nodes->renderPlain($layout, $state);
+        $main = $this->nodes->renderPlain($layout, ['editing_entry' => $entry['uid'] ?? ''] + $state);
 
         return $this->document([
             'title' => $this->pageTitle((string) ($entry['title'] ?? '')),

@@ -165,3 +165,31 @@ test('permissions require plural list keys and preserve canonical restrictions',
     $grant = ['effect' => 'deny', 'actions' => ['content.update'], 'resources' => ['content:*'], 'fields' => ['secret'], 'conditions' => ['own' => true]];
     assert_same([$grant], PermissionService::normalizeGrants([$grant]));
 });
+
+test('permission decisions identify scoped denials and implied permissions', function (): void {
+    $service = new \CometCMS\Auth\PermissionService();
+    $rules = [
+        ['actions' => ['content.update'], 'resources' => ['content:*']],
+        ['actions' => ['content.update'], 'resources' => ['workspace:main:content:posts:*'], 'effect' => 'deny'],
+        ['actions' => ['site.manage'], 'resources' => ['*']],
+    ];
+    $context = ['type' => 'content', 'collection' => 'posts', 'workspace' => 'main'];
+    assert_same(['allowed' => false, 'rule' => 1, 'action' => 'content.update'], $service->decision($rules, 'content.update', $context));
+    assert_same(['allowed' => true, 'rule' => 2, 'action' => 'site.manage'], $service->decision($rules, 'site.pages', ['resource' => 'site:*']));
+    assert_null($service->decision($rules, 'content.delete', $context)['rule']);
+});
+
+test('listing filters preserve scoped exceptions to global reads', function (): void {
+    $service = new \CometCMS\Auth\PermissionService();
+    $user = ['_principal_type' => 'token', 'permissions' => [
+        ['actions' => ['content.read', 'media.read'], 'resources' => ['*']],
+        ['actions' => ['content.read'], 'resources' => ['workspace:news:content:posts:private'], 'effect' => 'deny'],
+        ['actions' => ['media.read'], 'resources' => ['media:category:private'], 'effect' => 'deny'],
+    ]];
+    $entries = $service->itemFilter($user, 'content.read', ['type' => 'content', 'collection' => 'posts', 'workspace' => 'news']);
+    assert_false($entries(['entry' => ['slug' => 'private']]));
+    assert_true($entries(['entry' => ['slug' => 'public']]));
+    $files = $service->itemFilter($user, 'media.read', ['type' => 'media']);
+    assert_false($files(['category' => 'private']));
+    assert_true($files(['category' => 'public']));
+});

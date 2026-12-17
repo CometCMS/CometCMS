@@ -90,3 +90,23 @@ test('revision lists say what the save after each version changed', function ():
     $site->saveTheme($theme, $user);
     assert_same(['colors'], array_column($site->themeRevisions()[0]['changes']['items'], 'group'));
 });
+
+test('versions of a page normalize as each one does alone', function (): void {
+    comet_site_test_setup();
+    $heading = revision_changes_node('h', 'heading', ['text' => 'Welcome'], ['align' => 'center']);
+    $heading['responsive'] = ['mobile' => ['style' => ['align' => 'left']]];
+    $twin = ['id' => 'h2'] + $heading;
+    $edited = $heading;
+    $edited['props']['text'] = 'Hello';
+    $edited['name'] = 'Title';
+    $invalid = $heading;
+    $invalid['props']['level'] = 'nonsense';
+    $versions = [
+        '' => ['nodes' => revision_changes_tree([$heading, $twin])],
+        'b' => ['nodes' => revision_changes_tree([$edited, $heading])],
+        'a' => ['nodes' => revision_changes_tree([$invalid])],
+        'none' => null,
+    ];
+
+    assert_same(array_map(static fn(mixed $value): array => LayoutSchema::pageNodes($value), $versions), LayoutSchema::pageVersions($versions));
+});

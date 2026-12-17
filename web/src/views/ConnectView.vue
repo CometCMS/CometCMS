@@ -99,31 +99,13 @@ const activeWorkspace = getActiveWorkspace();
 const apiBase = workspacedApiBase();
 const mcpUrl = workspacedMcpEndpoint();
 const collections = ref([]);
-const validTabs = new Set(["access-tokens", "api", "mcp", "webhooks"]);
-const activeTab = computed(() =>
-  validTabs.has(route.params.tab) ? route.params.tab : "access-tokens",
-);
 const tabs = computed(() => [
-  {
-    value: "access-tokens",
-    label: t("connect.accessTokens"),
-    icon: "mdi:key-variant",
-    to: "/connect/access-tokens",
-  },
   { value: "api", label: t("connect.api"), icon: "mdi:api", to: "/connect/api" },
-  {
-    value: "mcp",
-    label: t("connect.mcp"),
-    icon: "mdi:server-network",
-    to: "/connect/mcp",
-  },
-  {
-    value: "webhooks",
-    label: t("connect.webhooks"),
-    icon: "mdi:webhook",
-    to: "/connect/webhooks",
-  },
-]);
+  auth.can("tokens.read") && { value: "access-tokens", label: t("connect.accessTokens"), icon: "mdi:key-variant", to: "/connect/access-tokens" },
+  auth.can("webhooks.manage") && { value: "webhooks", label: t("connect.webhooks"), icon: "mdi:webhook", to: "/connect/webhooks" },
+  { value: "mcp", label: t("connect.mcp"), icon: "mdi:server-network", to: "/connect/mcp" },
+].filter(Boolean));
+const activeTab = computed(() => tabs.value.find((tab) => tab.value === route.params.tab)?.value ?? "api");
 const mcpCurlCommand = computed(
   () =>
     `curl -X POST -H "Content-Type: application/json" -H "Authorization: Bearer YOUR_TOKEN_HERE" \\\n+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \\\n+  "${mcpUrl}"`,

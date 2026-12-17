@@ -1,13 +1,13 @@
 <template>
-  <div class="space-y-1">
-    <div class="flex flex-wrap items-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50 p-1" role="toolbar" :aria-label="t('editor.toolbar')">
-      <template v-for="(group, index) in groups" :key="index">
+  <div class="toolbar-wrap space-y-1">
+    <div class="flex flex-wrap items-center gap-0.5 rounded-t-lg bg-slate-50 p-1" :class="{ 'show-more': more }" role="toolbar" :aria-label="t('editor.toolbar')">
+      <template v-for="(group, index) in raw ? [] : groups" :key="index">
         <button
           v-for="item in group"
           :key="item.name"
           type="button"
           class="rich-text-btn focus-visible:ring-2 focus-visible:ring-theme-500"
-          :class="{ 'is-active': item.active?.() }"
+          :class="{ 'is-active': item.active?.(), secondary: !primary.includes(item.name) }"
           :title="item.shortcut ? `${t(`editor.${item.name}`)} (${item.shortcut})` : t(`editor.${item.name}`)"
           :aria-label="t(`editor.${item.name}`)"
           :aria-pressed="item.active ? !!item.active() : undefined"
@@ -18,10 +18,14 @@
         >
           <Icon :icon="item.icon" class="h-4 w-4" />
         </button>
-        <span v-if="index < groups.length - 1" class="mx-0.5 h-5 w-px bg-slate-200" aria-hidden="true"></span>
+        <span v-if="index < groups.length - 1" class="secondary mx-0.5 h-5 w-px bg-slate-200" aria-hidden="true"></span>
       </template>
+      <button v-if="!raw" type="button" class="rich-text-btn more-btn" :aria-label="t('editor.more')" :title="t('editor.more')" :aria-expanded="more" @mousedown.prevent @click="more = !more">
+        <Icon :icon="more ? 'mdi:chevron-up' : 'mdi:dots-horizontal'" class="h-4 w-4" />
+      </button>
+      <slot />
     </div>
-    <div v-if="linkOpen" class="space-y-1.5 rounded-lg border border-slate-200 bg-white p-2" @keydown.enter.stop @keydown.esc.prevent.stop="closeLink">
+    <div v-if="linkOpen && !raw" class="space-y-1.5 rounded-lg border border-slate-200 bg-white p-2" @keydown.enter.stop @keydown.esc.prevent.stop="closeLink">
       <label class="sr-only" :for="linkId">{{ t('editor.linkUrl') }}</label>
       <input :id="linkId" ref="linkInput" v-model="linkHref" @keydown.enter.prevent="applyLink" type="text" inputmode="url" class="form-input w-full rounded-md border-slate-300 py-1 text-xs" :placeholder="t('editor.linkPlaceholder')" :aria-invalid="linkInvalid" />
       <p v-if="linkInvalid" role="alert" class="text-xs text-red-600">{{ t('editor.linkInvalid') }}</p>
@@ -40,10 +44,12 @@ import { Icon } from '@iconify/vue'
 import { useI18n } from '../i18n/index.js'
 import { normalizeLinkHref } from '../composables/richTextEditor.js'
 
-const props = defineProps({ editor: { type: Object, default: null } })
+const props = defineProps({ raw: Boolean, editor: { type: Object, default: null } })
 const { t } = useI18n()
 const linkId = `rich-text-link-${useId()}`
 const linkOpen = ref(false)
+const more = ref(false)
+const primary = ['bold', 'italic', 'underline', 'link', 'h2', 'bulletList', 'orderedList', 'undo', 'redo']
 const linkHref = ref('')
 const linkNewTab = ref(false)
 const linkInvalid = ref(false)
@@ -123,4 +129,10 @@ defineExpose({ openLink: () => { if (!linkOpen.value) toggleLink() } })
 .rich-text-btn:hover:not(:disabled) { background: rgb(var(--color-slate-200)); color: rgb(var(--color-slate-900)); }
 .rich-text-btn:disabled { opacity: 0.35; cursor: default; }
 .rich-text-btn.is-active { background: rgb(var(--color-surface)); color: rgb(var(--color-slate-900)); box-shadow: 0 0 0 1px rgb(var(--color-slate-300)), 0 1px 2px rgb(0 0 0 / 0.08); }
+.toolbar-wrap { container-type: inline-size; }
+.rich-text-btn.more-btn { display: none; }
+@container (max-width: 53rem) {
+  .rich-text-btn.more-btn { display: inline-flex; }
+  :not(.show-more) > .secondary { display: none; }
+}
 </style>

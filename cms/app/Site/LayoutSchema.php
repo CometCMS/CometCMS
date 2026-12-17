@@ -33,6 +33,9 @@ final class LayoutSchema
 {
     public const FORMAT_VERSION = 3;
 
+    /** Normalized own values of nodes by their stored ones, only while pageVersions() runs. */
+    private static ?array $ownValues = null;
+
     public const VARIANTS = ['detail', 'index'];
 
     public const REGIONS = ['header', 'footer'];
@@ -407,6 +410,8 @@ final class LayoutSchema
             ],
             self::PAGE_CONTENT => [
                 'field' => ['type' => 'page_field', 'default' => ''],
+                'content_mode' => ['type' => 'enum', 'options' => ['inherit', 'starter'], 'default' => 'inherit'],
+                'editing' => ['type' => 'enum', 'options' => ['freeform', 'flexible', 'structured'], 'default' => 'freeform'],
             ],
             self::AREA_CONTENT => [
                 'area' => ['type' => 'key', 'default' => ''],
@@ -841,15 +846,34 @@ final class LayoutSchema
     }
 
     /** The sections of a stored page field value; empty when the entry has none. */
-    public static function pageNodes(mixed $value): array
+    public static function pageNodes(mixed $value, ?ExtensionRegistry $blocks = null): array
     {
-        return is_array($value) && is_array($value['nodes'] ?? null) ? self::normalize($value['nodes']) : [];
+        return is_array($value) && is_array($value['nodes'] ?? null) ? self::normalize($value['nodes'], blocks: $blocks) : [];
+    }
+
+    /**
+     * pageNodes() for versions of the same page. They share most of their
+     * elements, so each distinct one is normalized once, and the extensions
+     * are read once for all of them.
+     *
+     * @param array<array-key, mixed> $values
+     * @return array<array-key, array>
+     */
+    public static function pageVersions(array $values): array
+    {
+        self::$ownValues = [];
+        try {
+            $blocks = ExtensionRegistry::active();
+            return array_map(static fn(mixed $value): array => self::pageNodes($value, $blocks), $values);
+        } finally {
+            self::$ownValues = null;
+        }
     }
 
     /** Whether a stored page field value holds content of the entry's own. */
     public static function hasPageContent(mixed $value): bool
     {
-        return is_array($value) && is_array($value['nodes'] ?? null) && $value['nodes'] !== [];
+        return is_array($value) && is_array($value['nodes'] ?? null) && ($value['nodes'] !== [] || ($value['owned'] ?? false) === true);
     }
 
     /** Whether a stored page field value was saved in an older format and needs saving again. */
@@ -1145,7 +1169,10 @@ final class LayoutSchema
         $nodes = self::bindDefaultNodes(self::buildDefaultLayout($type, $variant), self::defaultFields($type));
         // Entries of a type with a page field design their page; the generated layout is where they start.
         $field = $variant === 'detail' ? self::firstFieldOfType(is_array($type['fields'] ?? null) ? $type['fields'] : [], ['page']) : null;
-        if ($field !== null) {
+        if ($field !== null && !empty($type['fields'][$field]['page_body'])) {
+            // Generated field bindings stay shared. Only the body belongs to the entry.
+            $nodes[] = self::node(self::PAGE_CONTENT, ['field' => $field, 'content_mode' => 'starter']);
+        } elseif ($field !== null) {
             $nodes = [self::node(self::PAGE_CONTENT, ['field' => $field], [], $nodes)];
         }
 
@@ -1548,22 +1575,8 @@ final class LayoutSchema
                 $children = array_slice($children, 0, 1);
             }
 
-            $props = is_array($node['props'] ?? null) ? $node['props'] : [];
-            $style = is_array($node['style'] ?? null) ? $node['style'] : [];
-
-            $entry = [
-                'id' => $id,
-                'kind' => $kind,
-                'props' => self::normalizeProps($kind, $props, $blocks),
-                'style' => self::normalizeStyle($kind, $style, $blocks),
-                'children' => $children,
-            ];
-            foreach (['responsive' => array_keys(StyleVariants::DEVICES), 'states' => StyleVariants::STATES] as $group => $variants) {
-                $overrides = self::normalizeOverrides($kind, $node[$group] ?? null, $group, $variants);
-                if ($overrides !== []) {
-                    $entry[$group] = $overrides;
-                }
-            }
+            $own = self::normalizeOwn($kind, $node, $blocks);
+            $entry = ['id' => $id, 'kind' => $kind, 'props' => $own['props'], 'style' => $own['style'], 'children' => $children] + $own;
             $name = is_string($node['name'] ?? null)
                 ? trim(Text::limit(str_replace(["\r", "\n"], ' ', $node['name']), self::MAX_NODE_NAME_LENGTH))
                 : '';
@@ -1586,6 +1599,26 @@ final class LayoutSchema
         }
 
         return $normalized;
+    }
+
+    /** A node's own values, without its children: props, style, and what differs per device and state. */
+    private static function normalizeOwn(string $kind, array $node, ExtensionRegistry $blocks): array
+    {
+        $values = array_map(static fn(string $key): array => is_array($node[$key] ?? null) ? $node[$key] : [], ['props' => 'props', 'style' => 'style', 'responsive' => 'responsive', 'states' => 'states']);
+        $key = self::$ownValues === null ? '' : md5($kind . serialize($values));
+        if (isset(self::$ownValues[$key])) return self::$ownValues[$key];
+
+        $own = [
+            'props' => self::normalizeProps($kind, $values['props'], $blocks),
+            'style' => self::normalizeStyle($kind, $values['style'], $blocks),
+        ];
+        foreach (['responsive' => array_keys(StyleVariants::DEVICES), 'states' => StyleVariants::STATES] as $group => $variants) {
+            $overrides = self::normalizeOverrides($kind, $values[$group], $group, $variants);
+            if ($overrides !== []) $own[$group] = $overrides;
+        }
+        if (self::$ownValues !== null) self::$ownValues[$key] = $own;
+
+        return $own;
     }
 
     public static function normalizeProps(string $kind, array $props, ?ExtensionRegistry $blocks = null): array

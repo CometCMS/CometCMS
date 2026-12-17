@@ -14,11 +14,14 @@ export const useAuthStore = defineStore('auth', () => {
 
   function can(action, resource = null) {
     const grants = user.value?.capabilities?.permissions ?? []
-    if (allowsPermission(grants, action, resource)) return true
-    if (resource !== null) {
-      return allowsPermission(grants, action, `workspace:${getActiveWorkspace()}:${resource}`)
-    }
-    return false
+    if (resource === null) return allowsPermission(grants, action)
+    // Resolve denials across all aliases and workspace scopes in one pass.
+    const candidates = Array.isArray(resource) ? resource : [resource]
+    const workspace = getActiveWorkspace()
+    const scoped = workspace
+      ? candidates.filter(r => /^(content|media|schema):/.test(r)).map(r => `workspace:${workspace}:${r}`)
+      : []
+    return allowsPermission(grants, action, [...candidates, ...scoped])
   }
 
   function adoptUser(data) {

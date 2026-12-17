@@ -9,7 +9,7 @@
         accent && !isSelected ? `outline-accent outline-accent-${accent}` : '',
       ]"
       :style="{ paddingLeft: `${depth * 14 + 4}px` }"
-      :draggable="!renaming && !isAreaContent"
+      :draggable="!renaming && !isAreaContent && !builder.isLockedRoot(node.id)"
       @click="builder.select(node.id)"
       @mouseenter="builder.hoverId.value = node.id"
       @mouseleave="builder.hoverId.value = null"
@@ -71,9 +71,9 @@
         <span class="min-w-0 flex-1 truncate" :class="isSelected ? 'text-white/70' : 'text-slate-400'">{{ builder.nodeSummary(node) }}</span>
       </template>
 
-      <span v-if="!renaming" class="hidden shrink-0 items-center group-hover:flex group-focus-within:flex" :class="{ '!flex': isSelected }">
+      <span v-if="!renaming && (!builder.constrained.value || !builder.isLockedRoot(node.id))" class="hidden shrink-0 items-center group-hover:flex group-focus-within:flex" :class="{ '!flex': isSelected }">
         <template v-if="!isAreaContent">
-          <button type="button" class="outline-action" :title="t('site.builder.rename')" :aria-label="t('site.builder.rename')" @click.stop="startRename">
+          <button v-if="!builder.constrained.value" type="button" class="outline-action" :title="t('site.builder.rename')" :aria-label="t('site.builder.rename')" @click.stop="startRename">
             <Icon icon="mdi:pencil-outline" class="h-3.5 w-3.5" />
           </button>
           <button type="button" class="outline-action" :disabled="first" :title="t('site.builder.moveUp')" @click.stop="builder.shift(node.id, -1)">
@@ -83,7 +83,7 @@
             <Icon icon="mdi:arrow-down" class="h-3.5 w-3.5" />
           </button>
         </template>
-        <button type="button" class="outline-action" :title="t('site.menu.more')" @click.stop="openMenu">
+        <button v-if="!builder.constrained.value" type="button" class="outline-action" :title="t('site.menu.more')" @click.stop="openMenu">
           <Icon icon="mdi:dots-horizontal" class="h-3.5 w-3.5" />
         </button>
       </span>
@@ -104,7 +104,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, inject, nextTick, ref, watch } from "vue";
 import { Icon } from "@iconify/vue";
 import { nodeIcon } from "./kindIcons.js";
 import KindIcon from "./KindIcon.vue";
@@ -124,7 +124,9 @@ const props = defineProps({
 const builder = useSiteBuilder();
 const { t } = useI18n();
 const { fieldTypeIcon } = useFieldTypeMeta();
-const expanded = ref(true);
+const fold = inject("outlineFold", ref({ expanded: true }));
+const expanded = ref(fold.value.expanded);
+watch(fold, (value) => { expanded.value = value.expanded; });
 const dropPosition = ref("");
 const rowRef = ref(null);
 const renaming = ref(false);
@@ -170,6 +172,7 @@ function openMenu(event) {
 }
 
 async function startRename() {
+  if (builder.constrained.value) return;
   builder.select(props.node.id);
   draftName.value = props.node.name ?? "";
   renaming.value = true;

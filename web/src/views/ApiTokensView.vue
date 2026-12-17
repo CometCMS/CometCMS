@@ -40,6 +40,7 @@
       <div>
         <label class="form-label">{{ t("tokens.permissionGrants") }}</label>
         <PermissionGrantsEditor v-model="tokenForm.permissions" />
+        <PermissionDiff v-if="tokenForm.permissions.length" class="mt-4" :before="[]" :after="tokenForm.permissions" />
       </div>
       <div class="flex gap-2">
         <button @click="handleCreateToken" class="btn-primary">
@@ -98,6 +99,7 @@ import { Icon } from "@iconify/vue";
 import ConfirmModal from "../components/ConfirmModal.vue";
 import EmptyState from "../components/EmptyState.vue";
 import LoadingSpinner from "../components/LoadingSpinner.vue";
+import PermissionDiff from "../components/PermissionDiff.vue";
 import PermissionGrantsEditor from "../components/PermissionGrantsEditor.vue";
 import TokenCard from "../components/TokenCard.vue";
 import { api } from "../api/index.js";
@@ -116,18 +118,10 @@ const processingTokenAction = ref(false);
 const pendingTokenId = ref("");
 const pendingTokenAction = ref("revoke");
 
-const defaultTokenPermissions = [
-  {
-    effect: "allow",
-    actions: ["content.read", "content.create", "content.update"],
-    resources: ["content:*"],
-  },
-];
-
 const tokenForm = ref({
   name: "",
   description: "",
-  permissions: clonePermissions(defaultTokenPermissions),
+  permissions: [],
 });
 const tokenActionTitle = computed(() =>
   pendingTokenAction.value === "delete"
@@ -148,7 +142,7 @@ function openTokenForm() {
   tokenForm.value = {
     name: "",
     description: "",
-    permissions: clonePermissions(defaultTokenPermissions),
+    permissions: [],
   };
   showTokenForm.value = true;
 }
@@ -219,10 +213,6 @@ async function confirmTokenAction() {
   } finally {
     processingTokenAction.value = false;
   }
-}
-
-function clonePermissions(permissions) {
-  return JSON.parse(JSON.stringify(permissions ?? []));
 }
 
 onMounted(load);

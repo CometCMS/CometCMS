@@ -23,13 +23,13 @@ final class WebsiteStarter
             'intro' => ['type' => 'textarea', 'label' => 'Introduction'],
             'body' => ['type' => 'markdown', 'label' => 'Text'],
         ];
-        // Each page can be designed on its own; until then it shows the layout with its text.
+        // The layout binds the common fields and every page owns its extra sections.
         $types->save([
             'name' => 'pages',
             'label' => 'Pages',
             'icon' => 'mdi:file-document-multiple-outline',
             'hierarchical' => true,
-            'fields' => $fields + ['page_content' => ['type' => 'page', 'label' => 'Page content']],
+            'fields' => $fields + ['page_content' => ['type' => 'page', 'label' => 'Page content', 'page_body' => true]],
         ]);
         if ($includeEvents) {
             $types->save([
@@ -37,6 +37,7 @@ final class WebsiteStarter
                 'label' => 'Events',
                 'icon' => 'mdi:calendar-outline',
                 'fields' => $fields + [
+                    'page_content' => ['type' => 'page', 'label' => 'Page content', 'page_body' => true],
                     'starts_at' => ['type' => 'datetime', 'label' => 'Starts at', 'required' => true],
                     'location' => ['type' => 'text', 'label' => 'Location', 'required' => true],
                     'event_type' => ['type' => 'select', 'label' => 'Event type', 'required' => true, 'options' => [

@@ -34,8 +34,10 @@ final class PageFieldType extends AbstractFieldType
         if (array_key_exists('nodes', $value) && ($value['format_version'] ?? null) !== LayoutSchema::FORMAT_VERSION) {
             return LayoutSchema::hasPageContent($value) ? $value : null;
         }
+        $owned = ($value['owned'] ?? false) === true;
         $value = LayoutSchema::pageValue(array_key_exists('nodes', $value) ? $value['nodes'] : $value);
 
+        if ($owned) return $value + ['owned' => true];
         return $value['nodes'] !== [] ? $value : null;
     }
 

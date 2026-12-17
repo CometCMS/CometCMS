@@ -32,7 +32,6 @@
           @label-dragstart="startFieldDrag($event, name, config)"
           @label-dragend="endPaletteDrag(builder)"
         >
-          <TranslationInfo v-if="config.localized !== false" :value="state.record.value.entry.values?.[name]" :locale="state.activeLocale.value" :default-locale="state.defaultLocale.value" :readonly="state.fieldReadonly(name)" @reset="state.reset(name)" />
           <FieldInput
             :name="name"
             :config="config"
@@ -41,6 +40,9 @@
             :readonly="state.fieldReadonly(name)"
             @update:model-value="state.update(name, $event)"
           />
+          <template #after>
+            <TranslationInfo v-if="config.localized !== false" :value="state.record.value.entry.values?.[name]" :locale="state.activeLocale.value" :default-locale="state.defaultLocale.value" :readonly="state.fieldReadonly(name)" @reset="state.reset(name)" />
+          </template>
         </BaseField>
       </fieldset>
     </template>

@@ -8,67 +8,49 @@
       </router-link>
       <span class="topbar-divider" aria-hidden="true"></span>
 
-      <nav class="builder-breadcrumbs min-w-0 flex-1 pl-1" :aria-label="t('app.breadcrumbs')">
-        <ol class="flex min-w-0 items-center gap-1 sm:gap-2">
-          <li class="breadcrumb-root w-max min-w-20 max-w-xs shrink-0">
-            <BuilderPageSwitcher :heading="target === 'page' && canEditLayouts ? builder.type.value?.label ?? name : heading" :target="target" :name="name" />
-            <p
-              class="topbar-muted flex items-center gap-1 truncate text-[11px] leading-tight pl-1"
-              :class="{ 'cursor-help': scopeBar }"
-              v-tooltip="scopeBar && { title: scopeBar.title, text: scopeBar.text }"
-              :tabindex="scopeBar ? 0 : undefined"
-              :aria-label="scopeBar ? `${subheading}. ${scopeBar.text}` : undefined"
-            >
-              <Icon v-if="scopeBar" :icon="scopeBar.icon" class="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span class="truncate">{{ subheading }}</span>
-            </p>
-          </li>
-          <!-- The active crumb is the editing scope; its descendants retain the preview context. -->
-          <li v-if="templateMenu" class="flex min-w-0 items-center gap-1 sm:gap-2">
-            <Icon icon="mdi:chevron-right" class="breadcrumb-separator h-4 w-4 shrink-0" aria-hidden="true" />
-            <BuilderTemplateMenu
-              v-bind="templateMenu"
-              :active="target === 'layout'"
-              :disabled="saving || loading"
-              @navigate="target === 'page' && goToView(templateView)"
-              @open="openTemplate"
-              @new="templateDialogOpen = true"
-            />
-          </li>
-          <li v-if="templateMenu && entrySide" class="flex min-w-0 items-center gap-1 sm:gap-2">
-            <Icon icon="mdi:chevron-right" class="breadcrumb-separator h-4 w-4 shrink-0" aria-hidden="true" />
-            <BuilderEntrySwitcher
-              class="scope-page"
-              icon="mdi:file-document-edit-outline"
-              :label="entryTitle"
-              :title="entrySide.title"
-              :unavailable="entrySide.unavailable"
-              :active="target === 'page'"
-              :model-value="target === 'page' ? pageEntryId : sampleId"
-              :entries="samples"
-              :template-id="target === 'layout' ? editedTemplate : liveTemplate"
-              :disabled="saving || loading"
-              @navigate="goToView(pageView)"
-              @update:model-value="selectEntry"
-            />
-          </li>
-          <!-- A component of a content type only previews an entry. -->
-          <li v-else-if="!templateMenu && showsSamples && samples.length" class="flex min-w-0 items-center gap-1 sm:gap-2">
-            <Icon icon="mdi:chevron-right" class="breadcrumb-separator h-4 w-4 shrink-0" aria-hidden="true" />
-            <BuilderEntrySwitcher
-              icon="mdi:eye-outline"
-              :title="t('site.builder.sampleEntry')"
-              :label="samples.find((entry) => entry.id === sampleId)?.title || sampleId"
-              :model-value="sampleId"
-              :entries="samples"
-              :type-labels="sampleTypeLabels"
-              :navigable="false"
-              :disabled="saving || loading"
-              @update:model-value="selectEntry"
-            />
-          </li>
-        </ol>
-      </nav>
+      <div class="builder-place flex min-w-0 flex-1 items-center gap-2 pl-1 sm:gap-3">
+        <BuilderPageSwitcher
+          :heading="showsPage ? entryTitle : heading"
+          :caption="showsPage ? builder.type.value?.label ?? name : subheading"
+          :target="target"
+          :name="name"
+          :entry="showsPage ? (target === 'page' ? pageEntryId : sampleId) : ''"
+          @select-entry="pickEntry"
+        />
+        <BuilderViewSwitch
+          v-if="frameLayout?.variant === 'detail' && canEditLayouts"
+          :model-value="target === 'page' ? 'content' : 'layout'"
+          :title="entryTitle"
+          :content-unavailable="contentUnavailable"
+          :disabled="saving || switching || loading"
+          @update:model-value="goToView($event === 'content' ? pageView : templateView)"
+          @unavailable="missingArea && showLayoutSettings()"
+        />
+        <!-- The layout a page uses, or the one being edited. -->
+        <BuilderTemplateMenu
+          v-if="layoutMenu && !loading"
+          v-bind="layoutMenu"
+          :active="target === 'layout'"
+          :assigned="assignedLayout"
+          :disabled="saving || switching"
+          :usage="templatesDirty ? null : usage"
+          @assign="assignPageLayout"
+          @open="openTemplate"
+          @new="templateDialogOpen = true"
+        />
+        <!-- A component is previewed with an entry of any type. -->
+        <BuilderEntrySwitcher
+          v-if="target === 'component' && showsSamples && samples.length"
+          :caption="t('site.entry.preview')"
+          :title="t('site.builder.sampleEntry')"
+          :label="samples.find((entry) => entry.id === sampleId)?.title || sampleId"
+          :model-value="sampleId"
+          :entries="samples"
+          :type-labels="sampleTypeLabels"
+          :disabled="saving || loading"
+          @update:model-value="selectEntry"
+        />
+      </div>
 
       <div class="builder-toolbar ml-auto flex shrink-0 items-center gap-1.5">
         <div v-if="locales.length > 1" class="topbar-group hidden md:flex">
@@ -129,24 +111,15 @@
       <div v-if="switchingSlow" class="builder-progress pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden" role="progressbar" :aria-label="t('site.builder.switching')"></div>
     </header>
 
-    <!-- The scope itself is the subtitle's hint; only what keeps an entry from being designed here takes a row. -->
-    <div v-if="scopeBar?.note" role="note" class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-xs text-amber-800">
-      <Icon icon="mdi:information-outline" class="h-4 w-4 shrink-0" aria-hidden="true" />
-      <p class="min-w-0 flex-1 basis-64">{{ scopeBar.note }}</p>
-      <div class="flex items-center gap-3">
-        <button
-          v-for="action in scopeBar.actions"
-          :key="action.key"
-          type="button"
-          class="inline-flex items-center gap-1 font-medium underline-offset-2 hover:underline disabled:opacity-50"
-          :disabled="saving || switching"
-          @click="action.run()"
-        >
-          <Icon :icon="action.icon" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {{ action.label }}
+    <details v-if="otherContent.length" class="border-b border-slate-200 bg-white px-4 py-2 text-xs">
+      <summary class="cursor-pointer font-medium">{{ t("site.page.unplaced") }}</summary>
+      <div v-for="field in otherContent" :key="field.key" class="mt-2 flex items-center gap-3">
+        {{ field.label }}
+        <button v-if="!builder.constrained.value && !builder.translating.value" type="button" class="btn-secondary btn-sm" :disabled="saving || switching" @click="copySections(field)">
+          {{ t("site.page.copyHere") }}
         </button>
       </div>
-    </div>
+    </details>
     <div v-if="recoveredDraft || layoutConflict || recoveryFailed" role="status" class="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
       <p>{{ t(recoveryFailed ? 'site.builder.recoveryFailed' : layoutConflict ? 'site.builder.saveConflict' : 'site.builder.draftRecovered') }}</p>
       <div class="flex shrink-0 items-center gap-2">
@@ -248,25 +221,43 @@
           :template-part="selectedTemplatePart"
           :frame="selectedFrame"
           :search-page="target === 'region' && name === 'search_results'"
+          :layout-name="shownTemplate ? templateName(t, shownTemplate) : ''"
           @edit-template-part="editTemplatePart"
           @assign-template-part="assignTemplatePart"
+          @change-template-part="changeTemplatePartInLayout"
         >
           <template #empty>
+            <!-- A layout's own settings show whenever none of its elements is selected. -->
+            <div v-if="target === 'layout' && canEditLayouts && builder.type.value && site.draft" class="h-full overflow-y-auto pb-24">
+              <BuilderLayoutSettings
+                :key="`${name}:${variant}:${editedTemplate}`"
+                :selected="templateById(site.draft.templates, name, variant, editedTemplate)"
+                :schema="builder.type.value"
+                :components="builder.components.value"
+                :variant="variant"
+                :usage="usage?.[editedTemplate] ?? null"
+                :stale="templatesDirty"
+                :missing-area="missingArea"
+                :can-add-area="!builder.translating.value && (builder.pageFields().length > 0 || builder.canAddPageField())"
+                @add-area="builder.insert(builder.make('page_content'), null)"
+                @change="site.draft.templates = withTemplate(site.draft.templates, name, variant, editedTemplate, $event)"
+              />
+            </div>
             <BuilderOverview
+              v-else
               :title="overview.title"
               :description="overview.description"
               :icon="overview.icon"
               :with-fields="hasEntryFields"
+              :panels="panels.map(panel => panel.value)"
               @open-panel="panelLayout.open($event)"
               @open-guide="guideOpen = true"
             />
           </template>
         </BuilderInspector>
         <template v-else>
-          <p v-if="panelHint(panel.value)" class="flex gap-2 border-b border-slate-100 bg-slate-50/60 px-3 py-2 text-[11px] leading-snug text-slate-500">
-            <Icon icon="mdi:information-outline" class="mt-px h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-            <span>{{ panelHint(panel.value) }}</span>
-          </p>
+          <!-- The structure's own note carries its actions. -->
+          <BuilderPanelHint v-if="panel.value !== 'outline' && panelHint(panel.value)" :text="panelHint(panel.value)" />
           <div v-if="panel.value === 'history' && canDesign" class="border-b border-slate-200 p-2">
             <SegmentedControl
               v-model="historyScope"
@@ -282,7 +273,8 @@
             <BuilderEntryFields v-else-if="panel.value === 'fields'" :state="entryFields" :busy="saving" :reveal="revealedField" />
             <BuilderHistory
               v-else-if="historyScope === 'theme'"
-              :key="`theme-${historyVersion}`"
+              key="theme"
+              :version="historyVersion"
               :fetch-revisions="api.site.themeRevisions"
               :fetch-revision="api.site.themeRevision"
               :busy="saving || site.saving || site.loading"
@@ -290,11 +282,14 @@
             />
             <BuilderHistory
               v-else
-              :key="`layout-${historyVersion}-${editedTemplate}`"
+              :key="historyKey"
+              :version="historyVersion"
               :fetch-revisions="fetchRevisions"
               :fetch-revision="fetchRevision"
               :busy="saving"
+              :reset="resetOption"
               @loaded="onRevisionLoaded"
+              @reset="resetToDefault"
             />
           </div>
         </template>
@@ -302,7 +297,7 @@
 
       <!-- Canvas -->
       <main class="builder-stage order-1 min-w-0 flex-1" :class="device === 'full' ? 'p-0' : 'p-2 xl:p-4'">
-        <BuilderCanvas ref="canvasRef" :body="previewBody" :device="device" :selected-template-part="selectedTemplatePart" :show-parent-outlines="auth.user?.builder_preferences?.show_parent_outlines === true" @keydown="onKeydown" @select-template-part="selectedTemplatePart = canEditLayouts ? $event : null" @edit-field="editEntryField" @switch-page-area="selectPageArea" @rendered="onRendered" />
+        <BuilderCanvas ref="canvasRef" :can-edit-layouts="canEditLayouts" :body="previewBody" :device="device" :selected-template-part="selectedTemplatePart" :show-parent-outlines="auth.user?.builder_preferences?.show_parent_outlines === true" @keydown="onKeydown" @select-template-part="selectTemplatePart" @select-element="panelLayout.open('inspector')" @edit-field="editEntryField" @add-content="panelLayout.open('add')" @switch-page-area="selectPageArea" @rendered="onRendered" />
       </main>
 
       <div
@@ -323,7 +318,6 @@
 
     <BuilderGuide v-model="guideOpen" />
     <BuilderSettings v-model="settingsOpen" />
-
     <ConfirmModal
       v-model="overwriteOpen"
       :title="t('site.builder.saveMyLayout')"
@@ -381,7 +375,7 @@
     <ConfirmModal
       :model-value="pendingView !== null"
       :title="t('unsaved.title')"
-      :message="pendingView?.save ? t('site.scope.saveFirst', { title: entryTitle }) : t('unsaved.message')"
+      :message="pendingView?.save ? t('site.scope.saveFirst') : t('unsaved.message')"
       :confirm-label="pendingView?.save ? t('site.scope.saveAndContinue') : t('unsaved.leave')"
       :loading-label="t('common.saving')"
       :cancel-label="t('unsaved.stay')"
@@ -397,6 +391,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Icon } from "@iconify/vue";
+import BuilderLayoutSettings from "../components/site/BuilderLayoutSettings.vue";
 import ConfirmModal from "../components/ConfirmModal.vue";
 import LoadingSpinner from "../components/LoadingSpinner.vue";
 import { useSitePreview } from "../composables/useSitePreview.js";
@@ -412,6 +407,7 @@ import BuilderEntrySwitcher from "../components/site/builder/BuilderEntrySwitche
 import BuilderPalette from "../components/site/builder/BuilderPalette.vue";
 import { componentIcon } from "../components/site/builder/kindIcons.js";
 import BuilderEntryFields from "../components/site/builder/BuilderEntryFields.vue";
+import BuilderPanelHint from "../components/site/builder/BuilderPanelHint.vue";
 import BuilderPanelWindow from "../components/site/builder/BuilderPanelWindow.vue";
 import BuilderHistory from "../components/site/builder/BuilderHistory.vue";
 import CustomCssPanel from "../components/site/builder/CustomCssPanel.vue";
@@ -421,6 +417,7 @@ import BuilderHelpMenu from "../components/site/builder/BuilderHelpMenu.vue";
 import BuilderSettings from "../components/site/builder/BuilderSettings.vue";
 import BuilderOverview from "../components/site/builder/BuilderOverview.vue";
 import BuilderTemplateMenu from "../components/site/builder/BuilderTemplateMenu.vue";
+import BuilderViewSwitch from "../components/site/builder/BuilderViewSwitch.vue";
 import ComponentNameModal from "../components/site/ComponentNameModal.vue";
 import LanguageTabs from "../components/LanguageTabs.vue";
 import { api, getActiveWorkspace } from "../api/index.js";
@@ -429,8 +426,8 @@ import { createSiteBuilder } from "../composables/useSiteBuilder.js";
 import { useBuilderPanels } from "../composables/useBuilderPanels.js";
 import { useBuilderEntry } from "../composables/useBuilderEntry.js";
 import { usePermissions } from "../composables/usePermissions.js";
-import { MODAL, findNode } from "../composables/layoutTree.js";
-import { DEFAULT_TEMPLATE, FRAME_DEFAULT, FRAME_NONE, FRAME_REGIONS, frameComponents, templateById, templateList, templateName, usesTemplates, withTemplate } from "../composables/templates.js";
+import { MODAL, cloneWithNewIds, findNode } from "../composables/layoutTree.js";
+import { DEFAULT_TEMPLATE, FRAME_DEFAULT, allowsTemplates, FRAME_NONE, FRAME_REGIONS, frameComponents, templateById, templateList, templateName, usesTemplates, withTemplate } from "../composables/templates.js";
 import { useUnsavedChangesGuard } from "../composables/useUnsavedChangesGuard.js";
 import { useAuthStore } from "../stores/auth.js";
 import { useSiteStore } from "../stores/site.js";
@@ -551,8 +548,10 @@ const templatesDirty = computed(() => site.dirtyParts.includes("templates"));
 /** The pending design edits include the custom stylesheet, or are only that. */
 const cssDirty = computed(() => themeDirty.value && (site.draft?.theme?.custom_css ?? "") !== (site.data?.theme?.custom_css ?? ""));
 const cssOnlyDirty = computed(() => cssDirty.value && JSON.stringify({ ...site.draft.theme, custom_css: "" }) === JSON.stringify({ ...site.data.theme, custom_css: "" }));
+/** Edits that another view of the builder would not keep. */
+const unsavedWork = computed(() => builder.isDirty.value || entryFields.isDirty.value);
 const { leavePromptOpen, confirmLeave, bypass } = useUnsavedChangesGuard(
-  (to) => builder.isDirty.value || entryFields.isDirty.value || ((themeDirty.value || templatesDirty.value) && !isBuilderPath(to?.path)),
+  (to) => unsavedWork.value || ((themeDirty.value || templatesDirty.value) && !isBuilderPath(to?.path)),
   { guardUpdates: true },
 );
 
@@ -566,14 +565,14 @@ const panelLayout = useBuilderPanels({
 const panelWindows = panelLayout.windows;
 const dropPreview = panelLayout.dropPreview;
 const historyScope = ref("layout");
-/** Bumped after saving so an open history list shows the version the save kept. */
+/** Bumped after saving so an open history list refreshes with the version the save kept. */
 const historyVersion = ref(0);
 const panels = computed(() => [
-  { value: "add", label: t("site.builder.add"), icon: "mdi:plus-box-outline" },
+  ...(builder.pageEditing.value === "structured" ? [] : [{ value: "add", label: t("site.builder.add"), icon: "mdi:plus-box-outline" }]),
   { value: "inspector", label: t("site.builder.inspector"), icon: "mdi:tune-variant" },
   { value: "outline", label: t("site.builder.outline"), icon: "mdi:file-tree-outline" },
   ...(hasEntryFields.value ? [{ value: "fields", label: t("site.builder.entryFields"), icon: "mdi:file-document-edit-outline", dirty: entryFields.isDirty.value }] : []),
-  ...(canDesign.value ? [
+  ...(canDesign.value && !builder.constrained.value ? [
     { value: "design", label: t("site.builder.designSettings"), icon: "mdi:palette-outline", dirty: themeDirty.value && !cssOnlyDirty.value },
     { value: "css", label: t("site.theme.customCss"), icon: "mdi:language-css3", dirty: cssDirty.value },
   ] : []),
@@ -632,6 +631,42 @@ const variant = computed(() => shown.value.variant);
 const pageField = ref(shown.value.field);
 /** The entry has page content of its own (not the layout's default content). */
 const pageCustomized = ref(false);
+const starter = ref(false);
+const pageLayouts = ref([]);
+const assignedLayout = ref("");
+const displayedAreas = ref([]);
+const otherContent = computed(() => {
+  if (target.value !== "page" || loading.value || switching.value) return [];
+  const values = entryFields.record.value?.entry?.values;
+  return builder.pageFields().filter(field => !displayedAreas.value.includes(field.key) && values?.[field.key]?.nodes?.length);
+});
+
+function copySections(field) {
+  const sections = entryFields.record.value.entry.values[field.key].nodes;
+  builder.loadRevision([...builder.nodes.value, ...sections.map(cloneWithNewIds)]);
+}
+
+async function assignPageLayout(id) {
+  if (id === assignedLayout.value || saving.value || switching.value || target.value !== "page") return;
+  const entry = pageEntryId.value;
+  await save();
+  if (entry !== pageEntryId.value || target.value !== "page" || switching.value
+    || builder.isDirty.value || entryFields.isDirty.value || templatesDirty.value || themeDirty.value) return;
+  saving.value = true;
+  try {
+    await api.content.update(name.value, pageEntryId.value, {
+      page_template: id, revision: layoutRevision.value, locale: locale.value,
+    });
+    entryFields.discard();
+    historyVersion.value++;
+    builder.select(null);
+    await load(requested);
+  } catch (error) {
+    toast.error(error.message);
+  } finally {
+    saving.value = false;
+  }
+}
 const pageTitle = ref("");
 /** The default design (generated layout, header or footer, or the layout's default page content) that Reset brings back. */
 const defaultNodes = ref(null);
@@ -666,7 +701,7 @@ const samples = ref([]);
 const sampleId = ref("");
 const locales = ref([]);
 const locale = ref("");
-const device = ref("desktop");
+const device = ref("full");
 // The inspector edits overrides of the previewed device; full width shows the desktop layout.
 watch(device, (value) => { builder.device.value = value === "full" ? "desktop" : value; }, { immediate: true });
 /** A layer to switch to once unsaved changes may be left behind. */
@@ -833,22 +868,6 @@ async function onSaveMenuSelect(item) {
 const previewHint = computed(() => (target.value === "component" ? t("site.builder.componentNoPage") : t("site.builder.noEntry")));
 // Preview and live actions are always offered; unavailable ones say why.
 const saveMenuItems = computed(() => [
-  ...(target.value === "page" ? [
-    {
-      key: "reset-page",
-      label: t("site.page.reset"),
-      icon: "mdi:restore",
-      disabled: saving.value || (!pageCustomized.value && !builder.isDirty.value),
-      title: pageCustomized.value || builder.isDirty.value ? t("site.page.resetHint") : t("site.page.usesDefault"),
-    },
-  ] : []),
-  ...(["layout", "region"].includes(target.value) ? [{
-    key: "reset-layout",
-    label: t("site.builder.resetDefault"),
-    icon: "mdi:restore",
-    disabled: saving.value || (!layoutCustomized.value && !builder.isDirty.value),
-    title: layoutCustomized.value || builder.isDirty.value ? t("site.builder.resetDefaultHint") : t("site.builder.usesDefault"),
-  }] : []),
   {
     key: "preview",
     label: t("site.entry.preview"),
@@ -888,26 +907,30 @@ watch([previewEntry, locale], async ([entry]) => {
  */
 const liveTemplate = computed(() => (showsTemplates.value ? shownTemplate.value?.live ?? null : DEFAULT_TEMPLATE));
 
-/**
- * The entry's own page content: reached from its entry page without losing the
- * entry or where the builder was opened from. On a template it is only offered
- * while the canvas holds a page content area and the entry uses this template
- * on the website, so the entry is never designed somewhere it does not appear.
- */
+/** The canvas shows one entry's page: its content, or the layout around it. */
+const showsPage = computed(() => frameLayout.value?.variant === "detail" && !!entryTitle.value);
+
+/** The content of the entry shown, inside the layout its page really uses. */
 const pageView = computed(() => {
-  const type = builder.type.value;
-  if (!type || !(target.value === "page" || (target.value === "layout" && variant.value === "detail"))) return null;
   const entry = target.value === "page" ? pageEntryId.value : sampleId.value;
   if (!entry) return null;
-  const field = target.value === "page" ? pageField.value : editedTemplate.value === liveTemplate.value ? designableField() : null;
-  if (!field) return null;
-  const back = typeof route.query.back === "string" ? { back: route.query.back } : {};
+  // Another layout's areas are not on the canvas: the server picks the first one there.
+  const field = target.value === "page" ? pageField.value : editedTemplate.value === liveTemplate.value ? designableField() : "";
   return {
     key: "page",
-    entryTitle: entryTitle.value,
-    to: { path: `/page-builder/builder/page/${name.value}/${entry}`, query: { field, ...back } },
+    to: { path: `/page-builder/builder/page/${name.value}/${entry}`, query: { ...(field ? { field } : {}), ...backQuery() } },
   };
 });
+/** Why the entry shown has no content to edit, or "". */
+const contentUnavailable = computed(() => {
+  if (target.value === "page" || loading.value) return "";
+  if (!sampleId.value) return t("site.view.noEntry");
+  const live = liveTemplate.value;
+  const hasArea = !live || live === editedTemplate.value ? !!designableField() : usage.value?.[live]?.content_area !== false;
+  return hasArea ? "" : t("site.view.noContentArea", { layout: templateName(t, templateById(site.draft?.templates, name.value, "detail", live || editedTemplate.value)) });
+});
+/** Where the builder was opened from, kept while moving between its views. */
+const backQuery = () => (typeof route.query.back === "string" ? { back: route.query.back } : {});
 
 /** The template's area an entry designs: the selected Entry content element's, else the first. */
 function designableField() {
@@ -922,19 +945,6 @@ const entryTitle = computed(() => {
   return (target.value === "page" ? pageTitle.value : samples.value.find((sample) => sample.id === entry)?.title) || entry;
 });
 
-/**
- * The entry breadcrumb, on detail pages with entries. When the
- * entry cannot be designed on its own here, it stays visible and says why.
- */
-const entrySide = computed(() => {
-  if (frameLayout.value?.variant !== "detail" || !entryTitle.value) return null;
-  const named = (id) => templateName(t, templateById(site.draft?.templates, name.value, "detail", id));
-  const live = liveTemplate.value;
-  const unavailable = pageView.value ? ""
-    : live && live !== editedTemplate.value ? t("site.scope.entryOtherTemplate", { title: entryTitle.value, template: named(live) })
-    : t("site.scope.entryNoArea", { template: named(editedTemplate.value) });
-  return { title: t("site.view.pageHint", { title: entryTitle.value }), unavailable };
-});
 const currentView = computed(() => (target.value === "page" ? "page" : variant.value));
 /** The shared template around the entry: without a template asked for, the builder opens the entry's. */
 const templateView = computed(() => {
@@ -943,13 +953,16 @@ const templateView = computed(() => {
     key: "detail",
     to: {
       path: `/page-builder/builder/layout/${name.value}/detail`,
-      query: { ...(entry ? { entry } : {}), ...(typeof route.query.back === "string" ? { back: route.query.back } : {}) },
+      query: { ...(entry ? { entry } : {}), ...backQuery() },
     },
   };
 });
 /** Both exit controls leave the builder, regardless of navigation between its views. */
 const exitTo = computed(() => {
   if (target.value === "page") return `/content/${name.value}/${pageEntryId.value || pageEntry.value}`;
+  if (target.value === "layout" && route.query.back === "/page-builder/templates") {
+    return { path: "/page-builder/templates", query: { type: name.value } };
+  }
   if (target.value === "layout") return `/content/${name.value}`;
   const back = typeof route.query.back === "string" ? route.query.back : "";
   if (back.startsWith("/content/")) return back;
@@ -967,13 +980,6 @@ const subheading = computed(() => {
     // Components fit every type; the entry switcher beside it shows which one the preview uses.
     return `${kind} · ${t("site.component.usedIn", { count: usages.value.length })}`;
   }
-  if (target.value === "page") {
-    const fields = builder.pageFields();
-    // The crumbs already name the type, layout and entry: the subtitle says what saving changes.
-    const area = fields.length > 1 ? ` · ${fields.find((field) => field.key === pageField.value)?.label ?? pageField.value}` : "";
-    return `${t("site.scope.entryContent")}${area}`;
-  }
-  if (target.value === "layout" && variant.value === "detail") return t("site.scope.sharedLayout");
   if (target.value === "region") return t(editingModal.value ? "site.builder.modalSubtitle" : name.value === "not_found" ? "site.builder.notFoundSubtitle" : name.value === "maintenance" ? "site.builder.maintenanceSubtitle" : name.value === "search_results" ? "site.builder.searchResultsSubtitle" : "site.builder.regionSubtitle");
   return t(`site.variant.${variant.value}`);
 });
@@ -983,39 +989,29 @@ const saveLabel = computed(() => {
   return target.value === "layout" ? t("site.builder.saveTemplate") : t("site.builder.save");
 });
 
-/** Says whether the canvas changes the shared template or only one entry, with the way to the other. */
-const scopeBar = computed(() => {
-  if (loading.value || loadError.value) return null;
-  if (target.value === "page") {
-    const own = pageCustomized.value;
-    return {
-      kind: "page",
-      icon: "mdi:file-document-edit-outline",
-      title: t("site.scope.entryContent"),
-      text: t(own ? "site.scope.pageOwn" : "site.scope.pageDefault"),
-      actions: [
-        ...(canEditLayouts.value ? [{ key: "template", icon: "mdi:arrow-left", label: t("site.scope.toTemplate"), run: () => goToView(templateView.value) }] : []),
-        // A reset already waiting to be saved has its own banner.
-        ...(own && !loadedRevisions.value.layout ? [{ key: "reset", icon: "mdi:restore", label: t("site.page.reset"), run: resetToDefault }] : []),
-      ],
-    };
-  }
-  if (target.value !== "layout" || variant.value !== "detail") return null;
-  const live = liveTemplate.value;
-  const elsewhere = !pageView.value && entrySide.value && live && live !== editedTemplate.value;
-  return {
-    kind: "template",
-    icon: "mdi:page-layout-header-footer",
-    title: t("site.scope.sharedLayout"),
-    text: t(builder.placedPageFields().length ? "site.scope.templateWithPages" : "site.scope.templateText", { type: builder.type.value?.label ?? name.value }),
-    note: entrySide.value?.unavailable ?? "",
-    actions: pageView.value
-      ? [{ key: "page", icon: "mdi:arrow-right", label: t("site.scope.toPage", { title: pageView.value.entryTitle }), run: () => goToView(pageView.value) }]
-      : elsewhere
-        ? [{ key: "live", icon: "mdi:arrow-right", label: t("site.scope.openTemplate", { template: templateName(t, templateById(site.draft?.templates, name.value, "detail", live)) }), run: () => openTemplate(live) }]
-        : [],
-  };
-});
+// ─── Who uses the layouts ────────────────────────────────────────────────────
+
+/** Per layout of the type, as saved: how many pages use it, whether it has a content area, and whether they keep content it does not show. */
+const usage = ref(null);
+let usageRequest = 0;
+async function loadUsage() {
+  const request = ++usageRequest;
+  if (frameLayout.value?.variant !== "detail" || !canEditLayouts.value) return;
+  // Only a help: without it the builder works the same.
+  const data = await api.site.templateUsage(name.value, "detail").then((response) => response.data, () => null);
+  if (request === usageRequest) usage.value = data;
+}
+watch(name, () => { usage.value = null; });
+
+/** The edited layout gives its pages no place for content of their own. */
+const missingArea = computed(() => target.value === "layout" && variant.value === "detail" && !builder.placedPageFields().length);
+
+/** The layout's settings take the place of a selected element's. */
+function showLayoutSettings() {
+  builder.select(null);
+  selectedTemplatePart.value = null;
+  panelLayout.open("inspector");
+}
 
 const saveStatus = computed(() => {
   if (saving.value) return "saving";
@@ -1094,7 +1090,7 @@ function onRendered(data, body) {
   if (!followEntry || body.entry !== followEntry) return;
   followEntry = "";
   const live = shownTemplate.value?.live;
-  if (target.value === "layout" && !builder.isDirty.value && live && live !== editedTemplate.value) openTemplate(live);
+  if (target.value === "layout" && !unsavedWork.value && live && live !== editedTemplate.value) openTemplate(live);
 }
 
 /** The shown template as the draft has it now: the inspector assigns its header and footer. */
@@ -1107,8 +1103,11 @@ const shownDraft = computed(() => {
 const editedTemplate = computed(() => shown.value.template || DEFAULT_TEMPLATE);
 function openTemplate(id) {
   const entry = sampleId.value || pageEntryId.value;
-  const back = typeof route.query.back === "string" ? { back: route.query.back } : {};
-  router.push({ path: `/page-builder/builder/layout/${name.value}/${frameLayout.value?.variant ?? variant.value}`, query: { template: id, ...(entry ? { entry } : {}), ...back } });
+  goToView({
+    key: `layout:${id}`,
+    save: true,
+    to: { path: `/page-builder/builder/layout/${name.value}/detail`, query: { template: id, ...(entry ? { entry } : {}), ...backQuery() } },
+  });
 }
 
 const templateDialogOpen = ref(false);
@@ -1120,7 +1119,7 @@ async function createTemplate(newName) {
   if (!layout || creatingTemplate.value) return;
   creatingTemplate.value = true;
   try {
-    const created = await site.createTemplate(layout.type, layout.variant, newName, source?.id ?? "", source ? { header: source.header, footer: source.footer } : {});
+    const created = await site.createTemplate(layout.type, layout.variant, newName, source?.id ?? "", { manual: true, ...(source ? { header: source.header, footer: source.footer } : {}) });
     templateDialogOpen.value = false;
     toast.success(t("site.templates.created", { name: created.name }));
     openTemplate(created.id);
@@ -1134,19 +1133,24 @@ async function createTemplate(newName) {
 /** Template controls only show once the page kind has more than its default template. */
 const showsTemplates = computed(() => !!frameLayout.value && usesTemplates(site.draft?.templates, frameLayout.value.type, frameLayout.value.variant));
 
-/** The layout breadcrumb's menu, for layouts and entry pages. */
-const templateMenu = computed(() => {
+/** The layout menu: the layout a page uses, or the one being edited. */
+const layoutMenu = computed(() => {
   const layout = frameLayout.value;
-  if (!layout || !canEditLayouts.value) return null;
-  // Until the first preview says why, a layout names the template it edits.
-  const edited = target.value === "layout" ? templateById(site.draft?.templates, layout.type, layout.variant, editedTemplate.value) : null;
+  // List pages have one layout, like the site's region pages: nothing to switch between.
+  if (!layout || !allowsTemplates(layout.variant)) return null;
+  const shared = { type: layout.type, schema: builder.type.value };
+  if (target.value === "page") {
+    // Without another layout to pick, or the right to change this one, there is nothing to do here.
+    return canEditLayouts.value || pageLayouts.value.length > 1 ? { ...shared, shown: shownTemplate.value, templates: pageLayouts.value } : null;
+  }
+  if (!canEditLayouts.value) return null;
   return {
-    shown: shownTemplate.value ? { ...(shownDraft.value ?? shownTemplate.value), reason: shownTemplate.value.reason, live: shownTemplate.value.live } : edited,
+    ...shared,
+    // Until the first preview says why, a layout names the template it edits.
+    shown: shownTemplate.value
+      ? { ...(shownDraft.value ?? shownTemplate.value), reason: shownTemplate.value.reason, live: shownTemplate.value.live }
+      : templateById(site.draft?.templates, layout.type, layout.variant, editedTemplate.value),
     templates: templateList(site.draft?.templates, layout.type, layout.variant),
-    type: layout.type,
-    variant: layout.variant,
-    schema: builder.type.value,
-    components: builder.components.value,
   };
 });
 
@@ -1159,8 +1163,17 @@ const selectedFrame = computed(() => {
     value: template[selectedTemplatePart.value],
     components: frameComponents(builder.components.value),
     scope: templateName(t, template),
+    // An entry's page shows its layout's header and footer; they are changed in the layout, for every entry using it.
+    readOnly: target.value === "page",
   };
 });
+
+/** From an entry's page to its layout, with the header or footer (if that is what was selected) selected there to change it. */
+function changeTemplatePartInLayout(part) {
+  const view = templateView.value;
+  if (!FRAME_REGIONS.includes(part)) return goToView(view);
+  goToView({ ...view, to: { ...view.to, query: { ...view.to.query, part } } });
+}
 
 function assignTemplatePart(part, value) {
   const layout = frameLayout.value;
@@ -1192,6 +1205,11 @@ watch(() => builder.selectedId.value, (id) => {
 watch(selectedTemplatePart, (part) => {
   if (part) panelLayout.open("inspector");
 });
+/** A click on the part already selected still brings its settings back over another panel. */
+function selectTemplatePart(part) {
+  selectedTemplatePart.value = canEditLayouts.value ? part : null;
+  if (selectedTemplatePart.value) panelLayout.open("inspector");
+}
 
 /** The field the Custom Fields panel brings into view: `{ name }`. */
 const revealedField = ref(null);
@@ -1226,6 +1244,7 @@ async function load(next = requested) {
     if (current !== loadSequence) return;
     const data = res.data;
     const moved = !sameContext(next, shown.value);
+    const entersLayout = target === "layout" && variant === "detail" && canEditLayouts.value && (loading.value || shown.value.target !== "layout");
     // Clear what belonged to the page that was left before the new one's state comes in.
     if (moved) {
       recovery.remove(shown.value);
@@ -1256,7 +1275,12 @@ async function load(next = requested) {
       // The modal template is its one panel, like a component's root.
       builder.rootKind.value = target === "region" && name === MODAL ? MODAL : null;
     }
+    builder.pageEditing.value = target === "page" ? data.editing ?? "freeform" : "freeform";
+    starter.value = target === "page" && data.content_mode === "starter";
     if (target === "page") {
+      pageLayouts.value = data.page_layouts ?? [];
+      assignedLayout.value = data.page_template ?? "";
+      displayedAreas.value = data.page_fields ?? [data.field];
       pageField.value = data.field;
       // The server picks the first area when none was asked for.
       requested = shown.value = { ...next, field: data.field };
@@ -1290,7 +1314,17 @@ async function load(next = requested) {
     builder.load(data.nodes);
     layoutBaseline.value = clone(builder.nodes.value);
     layoutConflict.value = false;
+    loadUsage();
+    // A layout opens with its settings: what it is made of and who uses it.
+    if (entersLayout && !route.query.settings) panelLayout.open("inspector");
     await restoreRecovery(current);
+    // Arriving from an entry's page to change its header or footer: select that part.
+    const part = route.query.part;
+    if (typeof part === "string") {
+      if (target === "layout" && canEditLayouts.value && FRAME_REGIONS.includes(part)) selectedTemplatePart.value = part;
+      const { part: _part, ...query } = route.query;
+      if (isBuilderPath(route.path)) router.replace({ query });
+    }
   } catch (err) {
     if (current !== loadSequence) return;
     // A list page that is turned off does not exist: open the entry page instead.
@@ -1300,8 +1334,7 @@ async function load(next = requested) {
     }
     // The entry's template shows none of its areas: its template opens, which says why.
     if (target === "page" && err.code === "page_not_placed" && canEditLayouts.value) {
-      const back = typeof route.query.back === "string" ? { back: route.query.back } : {};
-      router.replace({ path: `/page-builder/builder/layout/${name}/detail`, query: { entry: pageEntry, ...back } });
+      router.replace({ path: `/page-builder/builder/layout/${name}/detail`, query: { entry: pageEntry, ...backQuery() } });
       return;
     }
     loadError.value = err.message;
@@ -1388,7 +1421,8 @@ async function save() {
     if (!builder.isDirty.value) loadedRevisions.value.layout = null;
     if (!themeDirty.value) loadedRevisions.value.theme = null;
     historyVersion.value++;
-    const message = saveContent ? "site.builder.changesSaved" : !saveLayout ? "site.builder.designSaved"
+    if (saveLayout || saveTemplates || saveContent) loadUsage();
+    const message = saveContent ? "site.builder.changesSaved" : !saveLayout ? (saveTemplates ? "site.builder.saved" : "site.builder.designSaved")
       : target.value === "component" ? "site.component.saved" : target.value === "page" ? "site.page.saved" : "site.builder.saved";
     toast.success(t(message));
   } catch (err) {
@@ -1405,6 +1439,9 @@ async function save() {
     saving.value = false;
   }
 }
+
+/** What the layout history lists; another page starts a new list instead of refreshing this one. */
+const historyKey = computed(() => JSON.stringify([target.value, name.value, pageEntry.value, pageField.value, variant.value, editedTemplate.value]));
 
 function fetchRevisions() {
   if (target.value === "page") return api.site.pageRevisions(name.value, pageEntry.value, pageField.value);
@@ -1432,6 +1469,22 @@ function savedPage(data) {
 }
 
 /**
+ * Where History can bring a design back to. Layouts made by hand are deleted
+ * and created again instead, and components have no start of their own.
+ */
+const resetOption = computed(() => {
+  if (target.value === "component" || !defaultNodes.value) return null;
+  if (target.value === "layout" && editedTemplate.value !== DEFAULT_TEMPLATE) return null;
+  const page = target.value === "page";
+  // Without changes of its own, the start is what shows.
+  if (!(page ? pageCustomized.value : layoutCustomized.value) && !builder.isDirty.value) return null;
+  if (!page) return { label: t("site.builder.resetDefault"), hint: t("site.builder.resetDefaultHint") };
+  return starter.value
+    ? { label: t("site.page.restore"), hint: t("site.page.restoreHint") }
+    : { label: t("site.page.reset"), hint: t("site.page.resetHint") };
+});
+
+/**
  * Show the default design again as an ordinary edit: it can be undone or
  * cancelled, and saving it removes the custom version (see save()).
  */
@@ -1446,7 +1499,6 @@ function resetToDefault() {
 function onSaveMenu(item) {
   if (item.key === "exit") return router.push(exitTo.value);
   if (item.key === "preview") return onSaveMenuSelect(item);
-  if (item.key === "reset-page" || item.key === "reset-layout") resetToDefault();
 }
 
 /** Turn the node waiting in the name dialog into a component instance. */
@@ -1489,6 +1541,14 @@ async function convertField(label) {
 }
 
 /** Entry selection changes the content context without leaving a shared template. */
+function pickEntry(entry) {
+  // Entries beyond the recent ones join the samples, so a layout shows them without losing unsaved changes.
+  if (target.value === "layout" && !samples.value.some((sample) => sample.id === entry.id)) {
+    samples.value = [{ id: entry.id, title: entry.title || entry.slug || entry.id, status: entry.status ?? "draft" }, ...samples.value];
+  }
+  selectEntry(entry.id);
+}
+
 function selectEntry(entry) {
   if (saving.value || loading.value) return;
   if (target.value !== "page") {
@@ -1509,7 +1569,7 @@ function selectEntry(entry) {
       path: `/page-builder/builder/page/${name.value}/${entry}`,
       query: {
         ...(pageField.value ? { field: pageField.value } : {}),
-        ...(typeof route.query.back === "string" ? { back: route.query.back } : {}),
+        ...backQuery(),
       },
     },
   });
@@ -1522,10 +1582,11 @@ function selectPageArea(field) {
 }
 
 function goToView(view) {
-  if (view.key === currentView.value) return;
-  if (!switching.value && (builder.isDirty.value || entryFields.isDirty.value)) {
-    // The entry starts from the saved template's area; leaving its edits behind could remove that area.
-    pendingView.value = view.key === "page" && target.value === "layout" ? { ...view, save: true } : view;
+  if (!view || view.key === currentView.value) return;
+  // A page's content and its layout are one piece of work: moving between them saves what was done.
+  const save = view.save || ["page", "detail"].includes(view.key);
+  if (!switching.value && (unsavedWork.value || (save && templatesDirty.value))) {
+    pendingView.value = { ...view, save };
     return;
   }
   switchView(view);
@@ -1535,7 +1596,7 @@ async function confirmPendingView() {
   const view = pendingView.value;
   if (!view?.save) return switchView(view);
   await save();
-  if (builder.isDirty.value || entryFields.isDirty.value) {
+  if (unsavedWork.value || templatesDirty.value) {
     pendingView.value = null;
     return;
   }
@@ -1549,7 +1610,8 @@ function switchView(view) {
     router.replace(view.to);
     return;
   }
-  bypass();
+  // Only moves to another path are guarded; a bypass left over would let the next one through.
+  if (router.resolve(view.to).path !== route.path) bypass();
   router.push(view.to);
 }
 
@@ -1711,21 +1773,34 @@ onBeforeUnmount(() => {
   color: var(--builder-toolbar-selected-text);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
 }
-/* The entry's own content keeps the teal of its area on the canvas. */
-.builder-breadcrumbs :deep(.scope-page.is-active) {
-  color: #17657a;
+.builder-place :deep(.crumb-label) {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+  line-height: 1.15;
+  text-align: left;
 }
-.breadcrumb-separator {
-  color: rgb(var(--builder-toolbar-text) / 0.45);
+.builder-place :deep(.crumb-label small) {
+  font-size: 10px;
+  font-weight: 500;
+  opacity: 0.82;
 }
-@media (min-width: 640px) {
-  .builder-breadcrumbs :deep(.scope-page .builder-switcher-menu) {
-    left: auto;
-    right: 0;
-  }
+.builder-place :deep(.crumb-label strong) {
+  font-size: 13px;
+  font-weight: 600;
+}
+.builder-place :deep(.crumb-label > *) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.builder-place :deep(.builder-switcher-menu) {
+  margin-top: 0.6rem;
+  border-radius: 0.75rem;
+  box-shadow: 0 12px 30px rgb(15 23 42 / 0.16), 0 2px 6px rgb(15 23 42 / 0.08);
 }
 @media (max-width: 1023px) {
-  .builder-breadcrumbs {
+  .builder-place {
     flex-basis: calc(100% - 5rem);
   }
   .builder-toolbar {
@@ -1734,13 +1809,9 @@ onBeforeUnmount(() => {
   }
 }
 @media (max-width: 639px) {
-  .breadcrumb-root {
-    max-width: 25vw;
-  }
-  .builder-breadcrumbs :deep(:is(.template-primary, .entry-primary)) {
-    gap: 0.25rem;
-    padding-inline: 0.375rem;
-  }
+  .builder-place { padding-left: 0; }
+  .builder-topbar { column-gap: 0.25rem; }
+  .builder-topbar > .topbar-divider { display: none; }
   .builder-toolbar {
     flex-wrap: wrap;
     gap: 0.25rem;
@@ -1755,11 +1826,11 @@ onBeforeUnmount(() => {
     padding-inline: 0.5rem;
     font-size: 0.75rem;
   }
-  /* Anchor menus to the header so every breadcrumb's menu fits the viewport. */
-  .builder-breadcrumbs :deep(:is(.page-switcher, .template-switcher, .entry-switcher)) {
+  /* Anchor menus to the header so they fit the viewport. */
+  .builder-place :deep(:is(.page-switcher, .entry-switcher, .template-switcher)) {
     position: static;
   }
-  .builder-breadcrumbs :deep(.builder-switcher-menu) {
+  .builder-place :deep(.builder-switcher-menu) {
     left: 0.5rem;
     width: calc(100% - 1rem);
     max-width: 20rem;

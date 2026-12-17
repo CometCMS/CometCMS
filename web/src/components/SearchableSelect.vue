@@ -65,7 +65,7 @@
       :aria-expanded="isOpen"
       :aria-controls="listboxId"
       aria-haspopup="listbox"
-      class="form-input w-full rounded-lg border-slate-300 text-sm min-h-[2.25rem] flex flex-wrap gap-1.5 items-center cursor-text"
+      class="form-input w-full rounded-lg border-slate-300 text-sm min-h-[2.375rem] relative flex flex-wrap gap-1.5 items-center pr-9 cursor-pointer"
       :class="disabled ? 'opacity-50 cursor-not-allowed' : ''"
       @click="!disabled && openDropdown()"
       @keydown.enter.prevent="!disabled && openDropdown()"
@@ -96,6 +96,7 @@
       <span v-if="selectedValues.length === 0" class="text-slate-400 text-sm">{{
         placeholderText
       }}</span>
+      <Icon icon="mdi:chevron-down" class="absolute right-3 h-4 w-4 text-slate-400 transition-transform" :class="{ 'rotate-180': isOpen }" />
     </div>
 
     <!-- Dropdown panel -->

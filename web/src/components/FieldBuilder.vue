@@ -1,221 +1,195 @@
-<!-- Visual drag-and-drop field editor for content types -->
 <template>
-  <div class="space-y-3">
-    <!-- Built-in fields: shown locked so the list reflects everything the entry editor will contain. -->
-    <div class="space-y-2">
-      <div
-        v-for="builtin in builtinFields"
-        :key="builtin.key"
-        class="ml-7 flex items-center gap-3 rounded-lg border border-dashed border-slate-200 px-3 py-2"
-        :title="t('fieldBuilder.builtinTooltip')"
-      >
-        <span class="shrink-0 p-1 text-slate-400">
-          <Icon icon="mdi:lock-outline" class="w-4 h-4" />
-        </span>
-        <span class="w-4 shrink-0" aria-hidden="true"></span>
-        <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100">
-          <Icon :icon="fieldTypeIcon(builtin.type)" class="h-4 w-4 text-slate-500" />
-        </span>
-        <div class="min-w-0">
-          <div class="truncate text-sm font-medium text-slate-600">{{ t(builtin.labelKey) }}</div>
-          <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <code class="font-mono bg-slate-100 px-1 py-0.5 rounded">{{ builtin.key }}</code>
-            <span class="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5">
-              <Icon :icon="fieldTypeIcon(builtin.type)" class="h-3 w-3" />
-              {{ fieldTypeLabel(builtin.type) }}
-            </span>
-            <span class="inline-flex rounded bg-slate-100 px-1.5 py-0.5">{{ t("fieldBuilder.builtin") }}</span>
+  <div class="field-builder">
+    <div class="builder-layout grid items-start gap-6" :class="{ 'has-fields': field }">
+      <div class="min-w-0 space-y-4">
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div v-for="builtin in builtinFields" :key="builtin.key"
+            class="rounded-lg border border-dashed border-slate-200 p-3" :title="t('fieldBuilder.builtinTooltip')">
+            <div class="mb-2 flex items-center justify-between gap-2 text-sm font-medium text-slate-600">
+              {{ t(builtin.labelKey) }}
+              <span class="inline-flex items-center gap-1 text-xs font-normal text-slate-500">
+                <Icon icon="mdi:lock-outline" />{{ t("fieldBuilder.builtin") }}
+              </span>
+            </div>
+            <input disabled :aria-label="t(builtin.labelKey)" class="form-input w-full rounded-lg border-slate-200 bg-slate-50 text-sm" />
           </div>
+        </div>
+        <div v-if="fields.length" class="grid grid-cols-1 gap-3 md:grid-cols-12">
+          <template v-for="(item, position) in fields" :key="item._id">
+            <div v-if="item.layout?.heading != null" class="col-span-full flex items-center gap-2">
+              <LocalizedInput :id="`heading-${item._id}`" v-model="item.layout.heading" class="min-w-0 flex-1"
+                :placeholder="t('fieldBuilder.heading')" />
+              <span class="hidden h-px flex-1 bg-slate-200 lg:block"></span>
+              <button v-for="step in [-1, 1]" :key="step" type="button" class="icon-btn disabled:opacity-30"
+                :disabled="!fields[position + step] || fields[position + step].layout?.heading != null"
+                :aria-label="t(step < 0 ? 'fieldBuilder.headingUp' : 'fieldBuilder.headingDown')"
+                @click="moveHeading(position, position + step)">
+                <Icon :icon="step < 0 ? 'mdi:arrow-up' : 'mdi:arrow-down'" />
+              </button>
+              <button type="button" class="icon-btn hover:text-red-600" :aria-label="t('fieldBuilder.removeHeading')" @click="delete item.layout.heading">
+                <Icon icon="mdi:close" />
+              </button>
+            </div>
+            <div
+              class="relative min-w-0 scroll-mt-24 rounded-lg border p-3 transition-colors"
+              :class="[fieldLayoutClass(item), item === field ? 'border-theme-500 bg-theme-50 ring-1 ring-theme-500' : 'border-slate-200 hover:border-theme-400',
+                { 'opacity-50': dragIndex === position, 'ring-2 ring-theme-400': dropIndex === position }]"
+              @dragover.prevent="dropIndex = position" @drop.prevent="drop(position)">
+              <FieldPreview :name="item.key || t('fieldBuilder.untitled')" :field="item" :error="fieldErrors[position]" />
+              <button type="button" class="absolute inset-0 flex cursor-grab justify-end rounded-lg p-2 text-slate-400 active:cursor-grabbing"
+                :aria-label="previewLabel(item)" :aria-pressed="item === field"
+                draggable="true" @dragstart="startDrag(position, $event)" @dragend="endDrag"
+                @click="selectField(position)">
+                <Icon icon="mdi:drag-vertical" class="h-5 w-5" />
+              </button>
+            </div>
+          </template>
+        </div>
+        <p v-else class="text-center text-sm text-slate-500">{{ t("fieldBuilder.empty") }}</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="min-w-40 flex-1"><FieldTypePicker :types="fieldTypes" @choose="addField" /></div>
+          <button v-if="field" type="button" class="btn-secondary" :title="t('fieldBuilder.headingHint')" @click="addHeading">
+            <Icon icon="mdi:format-header-pound" class="h-4 w-4" />{{ t('fieldBuilder.heading') }}
+          </button>
         </div>
       </div>
-    </div>
 
-    <TransitionGroup tag="div" name="field-sort" class="space-y-3">
-      <div
-        v-for="(field, index) in fields"
-        :key="field._id"
-        class="flex"
-      >
-        <!-- Row gutter: cards that share an editor row are joined by a rail. -->
-        <div class="relative w-7 shrink-0" aria-hidden="true">
-          <span
-            v-if="rowInfo(field) && !(rowInfo(field).isFirst && rowInfo(field).isLast)"
-            class="absolute left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-slate-300"
-            :style="{
-              top: rowInfo(field).isFirst ? '1.75rem' : '-0.75rem',
-              bottom: rowInfo(field).isLast ? 'auto' : '0',
-              height: rowInfo(field).isLast ? '2.5rem' : undefined,
-            }"
-          ></span>
-          <span
-            v-if="rowInfo(field)?.isFirst"
-            class="absolute left-1/2 top-[1.125rem] z-10 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full bg-slate-100 text-[10px] font-semibold text-slate-500"
-            :title="t('fieldBuilder.editorRow', { row: rowInfo(field).row.number })"
-          >{{ rowInfo(field).row.number }}</span>
-          <span
-            v-else-if="rowInfo(field)"
-            class="absolute left-1/2 top-[1.5rem] z-10 h-2 w-2 -translate-x-1/2 rounded-full bg-slate-300"
-          ></span>
-        </div>
-      <div
-        class="group/field min-w-0 flex-1 select-none"
-        :class="[
-          field._collapsed
-            ? 'card cursor-grab p-3'
-            : 'rounded-lg border border-theme-400 bg-white shadow-sm ring-1 ring-theme-300',
-          { 'ring-2 ring-theme-400': dragIndex === index },
-        ]"
-        draggable="true"
-        @dragstart="onDragStart(index, $event)"
-        @dragover.prevent="onDragOver(index, $event)"
-        @dragend="onDragEnd"
-      >
-        <div class="flex items-center gap-3" :class="{ 'p-3': !field._collapsed }">
-          <button
-            type="button"
-            @click.stop="toggleField(field)"
-            class="shrink-0 text-slate-400 hover:text-theme-600 transition-colors p-1 rounded"
-            :title="t(field._collapsed ? 'fieldBuilder.expand' : 'fieldBuilder.collapse')"
-            :aria-label="t(field._collapsed ? 'fieldBuilder.expand' : 'fieldBuilder.collapse')"
-            :aria-expanded="!field._collapsed"
-          >
-            <Icon
-              icon="mdi:chevron-down"
-              class="w-4 h-4 transition-transform"
-              :class="{ '-rotate-90': field._collapsed }"
-            />
-          </button>
-
-          <Icon
-            icon="mdi:drag-vertical"
-            class="w-4 h-4 text-slate-400 shrink-0"
-          />
-          <span
-            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-theme-100"
-          >
-            <Icon
-              :icon="fieldTypeIcon(field.type)"
-              class="h-4 w-4 text-theme-600"
-            />
-          </span>
-
-          <button
-            type="button"
-            class="flex-1 min-w-0 flex items-center gap-3 text-left"
-            :tabindex="field._collapsed ? 0 : -1"
-            @click.stop="onHeaderClick(field)"
-          >
-            <div class="min-w-0">
-              <div class="truncate text-sm font-medium text-slate-800">
-                {{ labelText(field.label) || field.key || t("fieldBuilder.untitled") }}
-              </div>
-              <div
-                class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500"
-              >
-                <code class="font-mono bg-slate-100 px-1 py-0.5 rounded">{{
-                  field.key || "field_key"
-                }}</code>
-                <span
-                  class="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5"
-                  :title="field.type"
-                >
-                  <Icon :icon="fieldTypeIcon(field.type)" class="h-3 w-3" />
-                  {{ fieldTypeLabel(field.type) }}
-                </span>
-                <span
-                  v-if="isMultiple(field)"
-                  class="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5"
-                  :title="t('fieldBuilder.multipleTooltip')"
-                >
-                  <Icon icon="mdi:layers-outline" class="h-3 w-3" />
-                  {{ t("fieldBuilder.multiple") }}
-                </span>
-                <span
-                  v-if="field.required"
-                  class="inline-flex rounded bg-amber-50 px-1.5 py-0.5 text-amber-700"
-                  >{{ t("fieldBuilder.required") }}</span
-                >
-                <span
-                  v-if="field.localized === false"
-                  class="inline-flex items-center gap-1 rounded bg-sky-50 px-1.5 py-0.5 text-sky-700"
-                  :title="t('field.universalHint')"
-                >
-                  <Icon icon="mdi:web" class="h-3 w-3" />
-                  {{ t("fieldBuilder.allLanguages") }}
-                </span>
-                <span
-                  v-if="fieldLayoutWidth(field) !== 'full' || rowHasSpace(field)"
-                  class="inline-flex items-center gap-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-slate-600"
-                  :title="rowTooltip(field)"
-                >
-                  <span class="flex h-3 w-10 gap-px">
-                    <span
-                      v-for="segment in rowSegments(field)"
-                      :key="segment.key"
-                      class="h-full min-w-0 rounded-[2px]"
-                      :class="{
-                        'bg-theme-500': segment.kind === 'self',
-                        'bg-slate-300': segment.kind === 'other',
-                        'border border-dashed border-slate-400': segment.kind === 'empty',
-                      }"
-                      :style="{ flex: `${segment.units} 1 0` }"
-                    ></span>
-                  </span>
-                  {{ fieldLayoutShortLabel(field) }}
-                </span>
-                <span
-                  v-if="fieldErrors[index]"
-                  class="inline-flex rounded bg-red-50 px-1.5 py-0.5 text-red-700"
-                  >{{ fieldErrors[index] }}</span
-                >
-              </div>
-            </div>
-          </button>
-
-          <!-- Collapsed: actions appear on hover/focus. Expanded: always visible. -->
-          <div
-            class="shrink-0 flex items-center gap-1 transition-opacity"
-            :class="
-              field._collapsed
-                ? 'opacity-0 group-hover/field:opacity-100 focus-within:opacity-100'
-                : ''
-            "
-          >
-            <button
-              type="button"
-              @click="duplicateField(index)"
-              class="text-slate-400 hover:text-theme-600 transition-colors p-1 rounded"
-              :title="t('fieldBuilder.duplicate')"
-              :aria-label="t('fieldBuilder.duplicate')"
-            >
-              <Icon icon="mdi:content-copy" class="w-4 h-4" />
+      <aside v-if="field" ref="inspector" class="inspector min-w-0 scroll-mt-24 space-y-4 border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold text-slate-800">{{ t("fieldBuilder.settings") }}</h3>
+          <div class="flex items-center gap-1">
+            <button v-for="step in [-1, 1]" :key="step" type="button" class="icon-btn disabled:opacity-30"
+              :disabled="!fields[index + step]" :aria-label="t(step < 0 ? 'fieldInput.moveUp' : 'fieldInput.moveDown')"
+              :title="t(step < 0 ? 'fieldInput.moveUp' : 'fieldInput.moveDown')" @click="move(index, index + step)">
+              <Icon :icon="step < 0 ? 'mdi:arrow-up' : 'mdi:arrow-down'" />
             </button>
-            <button
-              type="button"
-              @click="removeField(index)"
-              class="text-slate-400 hover:text-red-500 transition-colors p-1 rounded"
-              :title="t('fieldBuilder.remove')"
-              :aria-label="t('fieldBuilder.remove')"
-            >
-              <Icon icon="mdi:close" class="w-4 h-4" />
-            </button>
+            <details ref="actions" class="relative" @keydown.esc="closeActions" @focusout="leaveActions">
+              <summary class="icon-btn list-none cursor-pointer" :aria-label="t('fieldBuilder.actions')"><Icon icon="mdi:dots-horizontal" /></summary>
+              <div class="absolute right-0 z-20 mt-1 w-48 rounded-lg border border-slate-200 bg-white p-1 text-sm shadow-lg">
+                <button type="button" class="flex w-full items-center gap-2 rounded p-2 text-slate-700 hover:bg-slate-100" @click="closeActions(); duplicateField(index)">
+                  <Icon icon="mdi:content-copy" />{{ t("fieldBuilder.duplicate") }}
+                </button>
+                <button type="button" class="flex w-full items-center gap-2 rounded p-2 text-red-600 hover:bg-red-50" @click="closeActions(); confirming = true">
+                  <Icon icon="mdi:trash-can-outline" />{{ t("fieldBuilder.remove") }}
+                </button>
+              </div>
+            </details>
           </div>
         </div>
-
-        <div v-if="!field._collapsed" class="space-y-4 border-t border-slate-200 px-5 pb-5 pt-4">
-          <!-- Basics -->
-          <div class="grid gap-4 lg:grid-cols-3">
+        <div :key="field._id" class="space-y-4">
+          <div>
+            <label :for="`field-${index}-label`" class="text-xs text-slate-500 block mb-1">{{ t("fieldBuilder.label") }}</label>
+            <LocalizedInput
+              :id="`field-${index}-label`"
+              v-model="field.label"
+              :placeholder="t('fieldBuilder.labelPlaceholder')"
+              class="w-full"
+              @update:model-value="onLabelInput(field)"
+            />
+          </div>
+          <div>
+            <label class="text-xs text-slate-500 block mb-1">{{ t("fieldBuilder.type") }}</label>
+            <SearchableSelect
+              :model-value="field.type"
+              :aria-label="t('fieldBuilder.type')"
+              :options="allowedTypeOptions(field)"
+              :clearable="false"
+              :searchable="true"
+              @update:model-value="setFieldType(field, $event)"
+            />
+          </div>
+          <section
+            v-if="hasTypeOptions(field)"
+            class="space-y-3"
+          >
+            <h3 class="text-xs font-medium text-slate-500">
+              {{ t("fieldBuilder.typeOptions", { type: fieldTypeLabel(field.type) }) }}
+            </h3>
+            <FieldConfigSelect
+              v-if="field.type === 'select'"
+              :field="field"
+            />
+            <FieldConfigRelation
+              v-if="field.type === 'relation'"
+              :field="field"
+              :content-types="contentTypes"
+            />
+            <FieldConfigRange
+              v-if="field.type === 'range'"
+              :field="field"
+            />
+            <FieldConfigMedia
+              v-if="field.type === 'media'"
+              :field="field"
+            />
+            <FieldConfigRepeater
+              v-if="field.type === 'repeater'"
+              :field="field"
+              :content-types="contentTypes"
+            />
+          </section>
+          <div class="flex items-start justify-between gap-4">
             <div>
-              <label :for="`field-${index}-label`" class="text-xs text-slate-500 block mb-1">{{ t("fieldBuilder.label") }}</label>
-              <LocalizedInput
-                :id="`field-${index}-label`"
-                v-model="field.label"
-                :placeholder="t('fieldBuilder.labelPlaceholder')"
-                class="w-full"
-                @update:model-value="onLabelInput(field)"
-              />
+              <p :id="`field-${index}-required`" class="text-sm font-medium text-slate-700">
+                {{ t("fieldBuilder.required") }}
+              </p>
             </div>
-
+            <ToggleSwitch
+              v-model="field.required"
+              :aria-labelledby="`field-${index}-required`"
+            />
+          </div>
+          <div>
+            <p class="text-sm font-medium text-slate-700">{{ t("fieldBuilder.editorWidth") }}</p>
+            <div
+              class="mt-2 grid grid-cols-4 gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1"
+            >
+              <button
+                v-for="option in layoutWidthOptions"
+                :key="option.value"
+                type="button"
+                class="group/layout flex min-w-0 flex-col gap-1 rounded-md px-2 py-1.5 text-xs font-medium transition"
+                :class="
+                  fieldLayoutWidth(field) === option.value
+                    ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200'
+                    : 'text-slate-500 hover:bg-white/70 hover:text-slate-800'
+                "
+                :title="fieldLayoutOptionLabel(option)"
+                :aria-pressed="fieldLayoutWidth(field) === option.value"
+                @click="setFieldLayoutWidth(field, option.value)"
+              >
+                <span class="flex h-2 w-full overflow-hidden rounded bg-slate-200">
+                  <span
+                    class="h-full rounded bg-slate-400 transition-colors group-hover/layout:bg-slate-500"
+                    :class="
+                      fieldLayoutWidth(field) === option.value
+                        ? 'bg-theme-500 group-hover/layout:bg-theme-500'
+                        : ''
+                    "
+                    :style="{ width: option.percent }"
+                  ></span>
+                </span>
+                <span>{{ fieldLayoutOptionShortLabel(option) }}</span>
+              </button>
+            </div>
+          </div>
+          <section class="space-y-2">
+            <label
+              :for="`field-${index}-description`"
+              class="block text-xs font-medium text-slate-500"
+            >
+              {{ t("fieldBuilder.helpText") }}
+            </label>
+            <LocalizedInput multiline
+              :id="`field-${index}-description`"
+              v-model="field.description"
+              rows="2"
+              :placeholder="t('fieldBuilder.descriptionPlaceholder')"
+              class="w-full"
+            />
+          </section>
+          <details ref="advanced" class="space-y-4 border-t border-slate-200 pt-3">
+            <summary class="cursor-pointer text-sm font-medium text-slate-600">{{ t("fieldBuilder.advanced") }}</summary>
             <div>
               <label :for="`field-${index}-key`" class="text-xs text-slate-500 block mb-1">
                 {{ t("fieldBuilder.key") }}
@@ -268,298 +242,137 @@
                 {{ t("fieldBuilder.renamedMigrate") }}
               </p>
             </div>
-
-            <div>
-              <label class="text-xs text-slate-500 block mb-1">{{ t("fieldBuilder.type") }}</label>
-              <SearchableSelect
-                :model-value="field.type"
-                :aria-label="t('fieldBuilder.type')"
-                :options="allowedTypeOptions(field)"
-                :clearable="false"
-                :searchable="true"
-                @update:model-value="setFieldType(field, $event)"
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <p :id="`field-${index}-universal`" class="text-sm font-medium text-slate-700">
+                  {{ t("field.universalHint") }}
+                </p>
+              </div>
+              <ToggleSwitch
+                :model-value="field.localized === false"
+                :aria-labelledby="`field-${index}-universal`"
+                @update:model-value="setFieldUniversal(field, $event)"
               />
             </div>
-          </div>
-
-          <div class="grid gap-4 lg:grid-cols-2">
-            <!-- Behavior -->
-            <section class="space-y-5 rounded-lg border border-slate-200 p-4">
-              <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                {{ t("fieldBuilder.behavior") }}
-              </h3>
-
-              <p v-if="field.type === 'page'" class="text-sm text-slate-500">{{ t("fieldBuilder.pageHint") }}</p>
-              <template v-else>
-                <!-- Page content is optional: without it an entry shows its layout's default content. -->
-                <div class="flex items-start justify-between gap-4">
-                  <div>
-                    <p :id="`field-${index}-required`" class="text-sm font-medium text-slate-700">
-                      {{ t("fieldBuilder.required") }}
-                    </p>
-                    <p class="mt-0.5 text-sm text-slate-500">{{ t("fieldBuilder.requiredBody") }}</p>
-                  </div>
-                  <ToggleSwitch
-                    v-model="field.required"
-                    :aria-labelledby="`field-${index}-required`"
-                  />
-                </div>
-
-                <div class="flex items-start justify-between gap-4">
-                  <div>
-                    <p :id="`field-${index}-universal`" class="text-sm font-medium text-slate-700">
-                      {{ t("field.universalHint") }}
-                    </p>
-                    <p class="mt-0.5 text-sm text-slate-500">{{ t("fieldBuilder.universalBody") }}</p>
-                  </div>
-                  <ToggleSwitch
-                    :model-value="field.localized === false"
-                    :aria-labelledby="`field-${index}-universal`"
-                    @update:model-value="setFieldUniversal(field, $event)"
-                  />
-                </div>
-              </template>
-
-              <div v-if="supportsFieldDefault(field)">
-                <div class="flex items-start justify-between gap-4">
-                  <div>
-                    <p :id="`field-${index}-default`" class="text-sm font-medium text-slate-700">
-                      {{ t("fieldBuilder.default") }}
-                    </p>
-                    <p class="mt-0.5 text-sm text-slate-500">{{ t("fieldBuilder.defaultBody") }}</p>
-                  </div>
-                  <ToggleSwitch
-                    v-if="field.type !== 'range'"
-                    :model-value="hasFieldDefault(field)"
-                    :aria-labelledby="`field-${index}-default`"
-                    @update:model-value="toggleFieldDefault(field, $event)"
-                  />
-                </div>
-
-                <div v-if="hasFieldDefault(field)" class="mt-3">
-                  <textarea
-                    v-if="['textarea', 'markdown', 'html'].includes(field.type)"
-                    :value="field.default ?? ''"
-                    rows="3"
-                    class="form-textarea w-full rounded-lg border-slate-300 text-sm"
-                    @input="setFieldDefault(field, $event.target.value)"
-                  />
-
-                  <input
-                    v-else-if="['text', 'date', 'datetime'].includes(field.type)"
-                    :type="
-                      field.type === 'date'
-                        ? 'date'
-                        : field.type === 'datetime'
-                          ? 'datetime-local'
-                          : 'text'
-                    "
-                    :value="field.default ?? ''"
-                    class="form-input w-full rounded-lg border-slate-300 text-sm"
-                    @input="setFieldDefault(field, $event.target.value)"
-                  />
-
-                  <input
-                    v-else-if="field.type === 'number' || field.type === 'range'"
-                    v-model.number="field.default"
-                    type="number"
-                    step="any"
-                    class="form-input w-full rounded-lg border-slate-300 text-sm"
-                    @input="normalizeFieldDefault(field)"
-                  />
-
-                  <label
-                    v-else-if="field.type === 'boolean'"
-                    class="inline-flex items-center gap-2 h-[38px]"
-                  >
-                    <input
-                      type="checkbox"
-                      :checked="field.default === true"
-                      class="form-checkbox rounded border-slate-300 text-theme-600"
-                      @change="setFieldDefault(field, $event.target.checked)"
-                    />
-                    <span class="text-sm text-slate-600">{{ t("fieldBuilder.enabled") }}</span>
-                  </label>
-
-                  <SearchableSelect
-                    v-else-if="field.type === 'select' && field.multiple"
-                    :model-value="selectDefaultValues(field)"
-                    :options="selectDefaultOptions(field)"
-                    :multiple="true"
-                    :placeholder="t('fieldBuilder.selectDefaults')"
-                    @update:model-value="setFieldDefault(field, $event)"
-                  />
-
-                  <select
-                    v-else-if="field.type === 'select'"
-                    :value="selectDefaultSingleValue(field)"
-                    class="form-select w-full rounded-lg border-slate-300 text-sm"
-                    @change="setFieldDefault(field, $event.target.value)"
-                  >
-                    <option value="">{{ t("fieldValue.select") }}</option>
-                    <option
-                      v-for="opt in parseSelectOptions(field._optionsText)"
-                      :key="opt.key"
-                      :value="opt.key"
-                    >
-                      {{ opt.label }}
-                    </option>
-                  </select>
-
-                  <textarea
-                    v-else-if="field.type === 'json'"
-                    :value="field._defaultJsonText"
-                    rows="4"
-                    class="form-textarea w-full rounded-lg border-slate-300 text-sm font-mono"
-                    @input="setJsonFieldDefault(field, $event.target.value)"
-                  />
-
-                  <div
-                    v-else-if="field.type === 'color'"
-                    class="flex items-center gap-2"
-                  >
-                    <input
-                      type="color"
-                      :value="validColorDefault(field.default)"
-                      class="h-9 w-12 rounded-lg border border-slate-300 bg-white p-1"
-                      @input="setFieldDefault(field, $event.target.value)"
-                    />
-                    <input
-                      :value="field.default ?? ''"
-                      type="text"
-                      maxlength="7"
-                      class="form-input w-32 rounded-lg border-slate-300 text-sm font-mono"
-                      @input="setFieldDefault(field, $event.target.value)"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <p class="text-sm font-medium text-slate-700">{{ t("fieldBuilder.editorWidth") }}</p>
-                <p class="mt-0.5 mb-2 text-sm text-slate-500">{{ t("fieldBuilder.editorWidthHint") }}</p>
-                <div
-                  class="grid grid-cols-4 gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1"
-                >
-                  <button
-                    v-for="option in layoutWidthOptions"
-                    :key="option.value"
-                    type="button"
-                    class="group/layout flex min-w-0 flex-col gap-1 rounded-md px-2 py-1.5 text-xs font-medium transition"
-                    :class="
-                      fieldLayoutWidth(field) === option.value
-                        ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200'
-                        : 'text-slate-500 hover:bg-white/70 hover:text-slate-800'
-                    "
-                    :title="fieldLayoutOptionLabel(option)"
-                    :aria-pressed="fieldLayoutWidth(field) === option.value"
-                    @click="setFieldLayoutWidth(field, option.value)"
-                  >
-                    <span class="flex h-5 overflow-hidden rounded bg-slate-200">
-                      <span
-                        class="h-full rounded bg-slate-400 transition-colors group-hover/layout:bg-slate-500"
-                        :class="
-                          fieldLayoutWidth(field) === option.value
-                            ? 'bg-theme-500 group-hover/layout:bg-theme-500'
-                            : ''
-                        "
-                        :style="{ width: option.percent }"
-                      ></span>
-                    </span>
-                    <span>{{ fieldLayoutOptionShortLabel(option) }}</span>
-                  </button>
-                </div>
-                <div v-if="rowInfo(field)" class="mt-3">
-                  <p class="mb-1 text-xs text-slate-500">
-                    {{ t("fieldBuilder.editorRow", { row: rowInfo(field).row.number }) }}
+            <div v-if="supportsFieldDefault(field)">
+              <div class="flex items-start justify-between gap-4">
+                <div>
+                  <p :id="`field-${index}-default`" class="text-sm font-medium text-slate-700">
+                    {{ t("fieldBuilder.default") }}
                   </p>
-                  <div class="flex h-7 gap-1">
-                    <span
-                      v-for="segment in rowSegments(field)"
-                      :key="segment.key"
-                      class="flex min-w-0 items-center rounded px-2 text-[11px]"
-                      :class="{
-                        'bg-theme-500 font-medium text-white': segment.kind === 'self',
-                        'bg-slate-200 text-slate-600': segment.kind === 'other',
-                        'border border-dashed border-slate-300 text-slate-400': segment.kind === 'empty',
-                      }"
-                      :style="{ flex: `${segment.units} 1 0` }"
-                      :title="segment.label || t('fieldBuilder.rowHasSpace')"
-                    >
-                      <span class="truncate">{{ segment.label || t("fieldBuilder.rowEmpty") }}</span>
-                    </span>
-                  </div>
+                </div>
+                <ToggleSwitch
+                  v-if="field.type !== 'range'"
+                  :model-value="hasFieldDefault(field)"
+                  :aria-labelledby="`field-${index}-default`"
+                  @update:model-value="toggleFieldDefault(field, $event)"
+                />
+              </div>
+
+              <div v-if="hasFieldDefault(field)" class="mt-3">
+                <textarea
+                  v-if="['textarea', 'markdown', 'html'].includes(field.type)"
+                  :value="field.default ?? ''"
+                  rows="3"
+                  class="form-textarea w-full rounded-lg border-slate-300 text-sm"
+                  @input="setFieldDefault(field, $event.target.value)"
+                />
+
+                <input
+                  v-else-if="['text', 'date', 'datetime'].includes(field.type)"
+                  :type="
+                    field.type === 'date'
+                      ? 'date'
+                      : field.type === 'datetime'
+                        ? 'datetime-local'
+                        : 'text'
+                  "
+                  :value="field.default ?? ''"
+                  class="form-input w-full rounded-lg border-slate-300 text-sm"
+                  @input="setFieldDefault(field, $event.target.value)"
+                />
+
+                <input
+                  v-else-if="field.type === 'number' || field.type === 'range'"
+                  v-model.number="field.default"
+                  type="number"
+                  step="any"
+                  class="form-input w-full rounded-lg border-slate-300 text-sm"
+                  @input="normalizeFieldDefault(field)"
+                />
+
+                <label
+                  v-else-if="field.type === 'boolean'"
+                  class="inline-flex items-center gap-2 h-[38px]"
+                >
+                  <input
+                    type="checkbox"
+                    :checked="field.default === true"
+                    class="form-checkbox rounded border-slate-300 text-theme-600"
+                    @change="setFieldDefault(field, $event.target.checked)"
+                  />
+                  <span class="text-sm text-slate-600">{{ t("fieldBuilder.enabled") }}</span>
+                </label>
+
+                <SearchableSelect
+                  v-else-if="field.type === 'select' && field.multiple"
+                  :model-value="selectDefaultValues(field)"
+                  :options="selectDefaultOptions(field)"
+                  :multiple="true"
+                  :placeholder="t('fieldBuilder.selectDefaults')"
+                  @update:model-value="setFieldDefault(field, $event)"
+                />
+
+                <select
+                  v-else-if="field.type === 'select'"
+                  :value="selectDefaultSingleValue(field)"
+                  class="form-select w-full rounded-lg border-slate-300 text-sm"
+                  @change="setFieldDefault(field, $event.target.value)"
+                >
+                  <option value="">{{ t("fieldValue.select") }}</option>
+                  <option
+                    v-for="opt in parseSelectOptions(field._optionsText)"
+                    :key="opt.key"
+                    :value="opt.key"
+                  >
+                    {{ opt.label }}
+                  </option>
+                </select>
+
+                <textarea
+                  v-else-if="field.type === 'json'"
+                  :value="field._defaultJsonText"
+                  rows="4"
+                  class="form-textarea w-full rounded-lg border-slate-300 text-sm font-mono"
+                  @input="setJsonFieldDefault(field, $event.target.value)"
+                />
+
+                <div
+                  v-else-if="field.type === 'color'"
+                  class="flex items-center gap-2"
+                >
+                  <input
+                    type="color"
+                    :value="validColorDefault(field.default)"
+                    class="h-9 w-12 rounded-lg border border-slate-300 bg-white p-1"
+                    @input="setFieldDefault(field, $event.target.value)"
+                  />
+                  <input
+                    :value="field.default ?? ''"
+                    type="text"
+                    maxlength="7"
+                    class="form-input w-32 rounded-lg border-slate-300 text-sm font-mono"
+                    @input="setFieldDefault(field, $event.target.value)"
+                  />
                 </div>
               </div>
-            </section>
-
-            <div class="space-y-4">
-              <!-- Type-specific options -->
-              <section
-                v-if="hasTypeOptions(field)"
-                class="space-y-3 rounded-lg border border-slate-200 p-4"
-              >
-                <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  {{ t("fieldBuilder.typeOptions", { type: fieldTypeLabel(field.type) }) }}
-                </h3>
-                <FieldConfigSelect
-                  v-if="field.type === 'select'"
-                  :field="field"
-                />
-                <FieldConfigRelation
-                  v-if="field.type === 'relation'"
-                  :field="field"
-                  :content-types="contentTypes"
-                />
-                <FieldConfigRange
-                  v-if="field.type === 'range'"
-                  :field="field"
-                />
-                <FieldConfigMedia
-                  v-if="field.type === 'media'"
-                  :field="field"
-                />
-                <FieldConfigRepeater
-                  v-if="field.type === 'repeater'"
-                  :field="field"
-                  :content-types="contentTypes"
-                />
-                <FieldConfigColor
-                  v-if="field.type === 'color'"
-                  :field="field"
-                />
-              </section>
-
-              <!-- Help text -->
-              <section class="space-y-2 rounded-lg border border-slate-200 p-4">
-                <label
-                  :for="`field-${index}-description`"
-                  class="block text-xs font-semibold uppercase tracking-wide text-slate-500"
-                >
-                  {{ t("fieldBuilder.helpText") }}
-                </label>
-                <p class="text-sm text-slate-500">{{ t("fieldBuilder.helpTextBody") }}</p>
-                <LocalizedInput multiline
-                  :id="`field-${index}-description`"
-                  v-model="field.description"
-                  rows="2"
-                  :placeholder="t('fieldBuilder.descriptionPlaceholder')"
-                  class="w-full"
-                />
-              </section>
             </div>
-          </div>
+          </details>
         </div>
-      </div>
-      </div>
-    </TransitionGroup>
-    <button
-      type="button"
-      @click="addField"
-      class="ml-7 w-[calc(100%-1.75rem)] py-2.5 rounded-xl border-2 border-dashed border-slate-300 text-sm text-slate-500 hover:border-theme-400 hover:text-theme-600 transition-colors"
-    >
-      + {{ t("fieldBuilder.addField") }}
-    </button>
+        <ConfirmModal v-model="confirming" :title="t('fieldBuilder.remove')" :message="t('fieldBuilder.confirm', { name: previewLabel(field) })"
+          :confirm-label="t('fieldBuilder.remove')" @confirm="removeField(index)" />
+      </aside>
+    </div>
   </div>
 </template>
 
@@ -573,7 +386,9 @@ import FieldConfigRelation from "./FieldConfigRelation.vue";
 import FieldConfigRange from "./FieldConfigRange.vue";
 import FieldConfigMedia from "./FieldConfigMedia.vue";
 import FieldConfigRepeater from "./FieldConfigRepeater.vue";
-import FieldConfigColor from "./FieldConfigColor.vue";
+import FieldPreview from "./FieldPreview.vue";
+import FieldTypePicker from "./FieldTypePicker.vue";
+import ConfirmModal from "./ConfirmModal.vue";
 import { useFieldTypeMeta } from "../composables/useFieldTypeMeta.js";
 import {
   normalizeKey,
@@ -589,6 +404,7 @@ import {
   supportsConfiguredDefault,
 } from "../composables/fieldDefaults.js";
 import {
+  fieldLayoutClass,
   formatJsonDefaultText,
   layoutWidthOptions,
   normalizeExternalDefault,
@@ -625,64 +441,76 @@ const fieldTypeOptions = computed(() => props.fieldTypes.map(fieldTypeOption));
 
 // Every content type has these; shown read-only above the custom fields.
 const builtinFields = [
-  { key: "title", type: "text", labelKey: "fieldBuilder.builtinTitle" },
-  { key: "slug", type: "slug", labelKey: "fieldBuilder.builtinSlug" },
+  { key: "title", labelKey: "fieldBuilder.builtinTitle" },
+  { key: "slug", labelKey: "fieldBuilder.builtinSlug" },
 ];
 
-const MULTIPLE_TYPES = ["media", "relation", "select"];
-const TYPES_WITH_OPTIONS = ["select", "relation", "range", "media", "repeater", "color"];
+const TYPES_WITH_OPTIONS = ["select", "relation", "range", "media", "repeater"];
 let uid = 0;
 
 // Work on an internal list that includes a stable _id for list rendering.
 const fields = ref(toInternal(props.modelValue));
 let lastExternalJson = JSON.stringify(toExternal(fields.value));
 
-// Mirrors the entry editor's 12-column grid: a field that doesn't fit starts a new row.
-const layoutRowInfo = computed(() => {
-  const rows = [];
-  let current = null;
+const selectedId = ref(fields.value[0]?._id);
+const index = computed(() => fields.value.findIndex(item => item._id === selectedId.value));
+const field = computed(() => fields.value[index.value]);
+const inspector = ref(null);
+const advanced = ref(null);
+const actions = ref(null);
+const confirming = ref(false);
 
-  for (const field of fields.value) {
-    const units = fieldLayoutUnits(field);
-    if (!current || current.units + units > 12) {
-      current = { number: rows.length + 1, units: 0, fields: [] };
-      rows.push(current);
-    }
-    current.fields.push(field);
-    current.units += units;
-  }
+function previewLabel(item) {
+  return resolveLocalized(item.label, languages.activeLocale.value, languages.defaultLocale.value) || item.key || t("fieldBuilder.untitled");
+}
 
-  const info = new Map();
-  for (const row of rows) {
-    row.fields.forEach((field, position) => {
-      info.set(field._id, {
-        row,
-        isFirst: position === 0,
-        isLast: position === row.fields.length - 1,
-      });
-    });
+function closeActions() {
+  actions.value.open = false;
+  actions.value.querySelector("summary").focus();
+}
+
+function leaveActions(event) {
+  if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+}
+
+async function selectField(position, focusLabel = false) {
+  selectedId.value = fields.value[position]?._id;
+  await nextTick();
+  if (!inspector.value) return;
+  inspector.value.scrollTop = 0;
+  if (focusLabel) document.getElementById(`field-${position}-label`)?.focus({ preventScroll: true });
+  if (getComputedStyle(inspector.value).position !== "sticky" || focusLabel) {
+    inspector.value.scrollIntoView({ block: "start" });
   }
-  return info;
-});
+}
 
 watch(
   () => props.modelValue,
   (val) => {
     if (JSON.stringify(toExternal(fields.value)) !== JSON.stringify(val)) {
       fields.value = toInternal(val);
+      selectedId.value = fields.value[0]?._id;
     }
     lastExternalJson = JSON.stringify(toExternal(fields.value));
   },
 );
 
+// Keep the panel open while the user corrects a validation error.
+watch(selectedId, () => {
+  if (advanced.value && props.fieldErrors[index.value]) advanced.value.open = true;
+  if (inspector.value) inspector.value.scrollTop = 0;
+}, { flush: "post" });
+
 watch(
   () => props.fieldErrors,
-  (errors) => {
-    for (const index of Object.keys(errors ?? {})) {
-      if (fields.value[index]) fields.value[index]._collapsed = false;
-    }
+  async (errors) => {
+    const first = Number(Object.keys(errors)[0]);
+    if (!fields.value[first]) return;
+    await selectField(first);
+    if (!advanced.value) return;
+    advanced.value.open = true;
+    advanced.value.scrollIntoView({ block: "nearest" });
   },
-  { deep: true },
 );
 
 watch(
@@ -705,6 +533,7 @@ function toInternal(arr) {
 
     return {
       ...f,
+      ...(f.layout ? { layout: { ...f.layout } } : {}),
       label: f.label ?? "",
       target: f.target ?? f.collection ?? "",
       _optionsText: optionsToText(f.options, languages.defaultLocale.value),
@@ -715,7 +544,6 @@ function toInternal(arr) {
         : [],
       _originalKey: originalKey,
       _originalType: f._originalType ?? f.type ?? "text",
-      _collapsed: f._collapsed ?? originalKey !== "",
       _id: uid++,
     };
   });
@@ -725,7 +553,7 @@ function toExternal(arr) {
   return arr.map(
     ({
       _id,
-      _collapsed,
+      _keyTouched,
       _keyUnlocked,
       collection,
       multiple,
@@ -885,61 +713,6 @@ function fieldLayoutWidth(field) {
   return normalizeLayoutWidth(field?.layout?.width);
 }
 
-function fieldLayoutOption(field) {
-  const width = fieldLayoutWidth(field);
-  return (
-    layoutWidthOptions.find((option) => option.value === width) ??
-    layoutWidthOptions[layoutWidthOptions.length - 1]
-  );
-}
-
-function fieldLayoutUnits(field) {
-  return fieldLayoutOption(field).units;
-}
-
-function rowInfo(field) {
-  return layoutRowInfo.value.get(field?._id) ?? null;
-}
-
-// Segments of the field's editor row: this field, its neighbours, and unused space.
-function rowSegments(field) {
-  const info = rowInfo(field);
-  if (!info) return [];
-  const segments = info.row.fields.map((item) => ({
-    key: item._id,
-    units: fieldLayoutUnits(item),
-    kind: item._id === field._id ? "self" : "other",
-    label: labelText(item.label) || item.key || t("fieldBuilder.untitled"),
-  }));
-  if (info.row.units < 12) {
-    segments.push({ key: "empty", units: 12 - info.row.units, kind: "empty", label: "" });
-  }
-  return segments;
-}
-
-function rowHasSpace(field) {
-  const info = rowInfo(field);
-  return Boolean(info) && info.row.units < 12;
-}
-
-function rowTooltip(field) {
-  const info = rowInfo(field);
-  if (!info) return "";
-  const parts = [fieldLayoutLabel(field), t("fieldBuilder.editorRow", { row: info.row.number })];
-  if (info.row.units < 12) parts.push(t("fieldBuilder.rowHasSpace"));
-  return parts.join(" · ");
-}
-
-function fieldLayoutLabel(field) {
-  return t("fieldBuilder.editorWidthTooltip", {
-    width: fieldLayoutOptionLabel(fieldLayoutOption(field)),
-  });
-}
-
-function fieldLayoutShortLabel(field) {
-  return fieldLayoutOptionShortLabel(fieldLayoutOption(field));
-}
-
 function fieldLayoutOptionLabel(option) {
   return t(option.labelKey);
 }
@@ -948,60 +721,39 @@ function fieldLayoutOptionShortLabel(option) {
   return option.shortLabelKey ? t(option.shortLabelKey) : option.shortLabel;
 }
 
-function addField() {
-  fields.value.push({
-    _id: uid++,
-    key: "",
-    label: "",
-    type: "text",
-    required: false,
-    subfields: [],
-    _originalKey: "",
-    _originalType: "text",
-    _collapsed: false,
-    _keyTouched: false,
-  });
+// A divider occupies the gap before a field and never creates an entry value.
+async function addHeading() {
+  const item = field.value;
+  item.layout ??= {};
+  item.layout.heading ??= "";
+  await nextTick();
+  document.getElementById(`heading-${item._id}`)?.focus();
 }
 
-function toggleField(field) {
-  field._collapsed = !field._collapsed;
+function moveHeading(from, to) {
+  const source = fields.value[from];
+  const target = fields.value[to];
+  target.layout ??= {};
+  target.layout.heading = source.layout.heading;
+  delete source.layout.heading;
 }
 
-function onHeaderClick(field) {
-  if (suppressNextClick.value) return;
-  field._collapsed = !field._collapsed;
-}
-
-function isMultiple(field) {
-  return Boolean(field.multiple) && MULTIPLE_TYPES.includes(field.type);
+function addField(type) {
+  const [item] = toInternal([{ key: "", label: "", type, required: false }]);
+  fields.value.push(item);
+  selectField(fields.value.length - 1, true);
 }
 
 function hasTypeOptions(field) {
   return TYPES_WITH_OPTIONS.includes(field.type);
 }
 
-function expandAllFields() {
-  for (const field of fields.value) {
-    field._collapsed = false;
-  }
-}
-
-function collapseAllFields() {
-  for (const field of fields.value) {
-    field._collapsed = true;
-  }
-}
-
-defineExpose({
-  expandAllFields,
-  collapseAllFields,
-});
-
 function onLabelInput(field) {
   // For brand-new fields (never saved), auto-derive the key from the label,
   // but only while the user hasn't manually edited the key field yet.
   if (field._originalKey === "" && !field._keyTouched) {
     field.key = normalizeKey(labelText(field.label));
+    normalizeFieldKey(field, index.value);
   }
 }
 
@@ -1060,7 +812,12 @@ function setFieldType(field, type) {
 }
 
 function removeField(index) {
+  confirming.value = false;
+  if (fields.value[index].layout?.heading != null && fields.value[index + 1] && fields.value[index + 1].layout?.heading == null) {
+    moveHeading(index, index + 1);
+  }
   fields.value.splice(index, 1);
+  selectField(Math.min(index, fields.value.length - 1));
 }
 
 function duplicateField(index) {
@@ -1068,11 +825,11 @@ function duplicateField(index) {
   if (!source) return;
 
   const clone = JSON.parse(JSON.stringify(source));
+  if (clone.layout) delete clone.layout.heading;
   clone._id = uid++;
   clone._originalKey = ""; // duplicate is a new field; no rename concern
   clone._originalType = clone.type; // type starts fresh from the cloned type
   clone._keyTouched = false; // key can still be auto-derived after duplication
-  clone._collapsed = false;
 
   if (Array.isArray(clone.subfields)) {
     clone.subfields = clone.subfields.map((sub) => ({ ...sub, _id: uid++ }));
@@ -1086,6 +843,7 @@ function duplicateField(index) {
   clone.key = uniqueKey(baseKey, used, reserved);
 
   fields.value.splice(index + 1, 0, clone);
+  selectField(index + 1, true);
 }
 
 function isValidKey(key) {
@@ -1117,39 +875,50 @@ function normalizeRange(field) {
 
 // ── Drag-and-drop ─────────────────────────────────────────────────────────────
 const dragIndex = ref(null);
-const suppressNextClick = ref(false);
+const dropIndex = ref(null);
 
-function onDragStart(index, e) {
-  dragIndex.value = index;
-  suppressNextClick.value = true;
-  e.dataTransfer.effectAllowed = "move";
+function startDrag(position, event) {
+  dragIndex.value = position;
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("text/plain", previewLabel(fields.value[position]));
 }
 
-function onDragOver(index, event) {
-  if (dragIndex.value === null || dragIndex.value === index) return;
-
-  // Only reorder once the cursor crosses the midpoint of the target card.
-  // This prevents the oscillation caused by rapid back-and-forth swaps.
-  const rect = event.currentTarget.getBoundingClientRect();
-  const midY = rect.top + rect.height / 2;
-  if (dragIndex.value < index && event.clientY < midY) return;
-  if (dragIndex.value > index && event.clientY > midY) return;
-
-  const moved = fields.value.splice(dragIndex.value, 1)[0];
-  fields.value.splice(index, 0, moved);
-  dragIndex.value = index;
+function move(from, to) {
+  const headings = fields.value.map(item => item.layout?.heading);
+  const [item] = fields.value.splice(from, 1);
+  fields.value.splice(to, 0, item);
+  fields.value.forEach((current, position) => {
+    if (headings[position] != null) {
+      current.layout ??= {};
+      current.layout.heading = headings[position];
+    } else if (current.layout) delete current.layout.heading;
+  });
+  selectedId.value = item._id;
 }
 
-function onDragEnd() {
+function drop(position) {
+  if (dragIndex.value !== null) move(dragIndex.value, position);
+  endDrag();
+}
+
+function endDrag() {
   dragIndex.value = null;
-  setTimeout(() => {
-    suppressNextClick.value = false;
-  }, 0);
+  dropIndex.value = null;
 }
 </script>
 
 <style scoped>
-.field-sort-move {
-  transition: transform 0.2s ease;
+.field-builder { container-type: inline-size; }
+.inspector { border-top-width: 1px; padding-top: 1rem; }
+@container (min-width: 48rem) {
+  .builder-layout.has-fields { grid-template-columns: minmax(0, 1fr) clamp(20rem, 36%, 26rem); }
+  .inspector {
+    position: sticky;
+    top: 6rem;
+    max-height: calc(100dvh - 7rem);
+    overflow-y: auto;
+    border-width: 0 0 0 1px;
+    padding: 0.25rem 0.75rem 1rem 1.5rem;
+  }
 }
 </style>

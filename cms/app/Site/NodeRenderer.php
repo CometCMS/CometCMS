@@ -164,6 +164,15 @@ final class NodeRenderer
         $warnings = false;
         foreach (LayoutSchema::bindings((string) ($node['kind'] ?? ''), $this->ctx->site->blocks()) as $key => $target) {
             $binding = $node['props'][$key] ?? null;
+            // Keep the shared structure locked while letting the page editor reach its bound fields.
+            if ($this->ctx->annotate && !empty($state['editing_entry']) && $state['editing_entry'] === ($state['entry']['uid'] ?? null)
+                && $target !== 'link' && is_array($binding)) {
+                foreach (($binding['type'] ?? '') === 'template' ? $binding['parts'] : [$binding] as $ref) {
+                    if (($ref['source'] ?? '') !== 'current' || count($ref['path'] ?? []) !== 1) continue;
+                    $name = $ref['path'][0];
+                    if (isset($state['type']['fields'][$name])) $node['_entry_fields'][$name] = true;
+                }
+            }
             if ($target === 'link' && ($binding['type'] ?? '') === 'dynamic') {
                 $resolved = $this->smart->resolve($binding['value'], $state);
                 $node['props'][$key] = $this->boundLink($resolved, (bool) ($binding['new_tab'] ?? false));
@@ -722,6 +731,7 @@ final class NodeRenderer
         // In a column, the sections fill the column instead of the page.
         $embedded = ($state['nested'] ?? false) === true;
         $classes = ['c-page-content', ...($embedded ? ['c-page-content-embedded'] : [])];
+        unset($state['editing_entry']);
         $state = ['embedded' => $embedded] + $state;
 
         if ($draft !== null) {
@@ -1318,6 +1328,10 @@ final class NodeRenderer
             . ($this->ctx->locale !== '' ? '<input type="hidden" name="_locale" value="' . Security::e($this->ctx->locale) . '">' : '');
         // Hidden from people and assistive technology; bots filling in every input give themselves away.
         $honeypot = '<div class="c-form-hp" aria-hidden="true"><label>Website <input type="text" name="' . FormSubmission::HONEYPOT . '" value="" tabindex="-1" autocomplete="off"></label></div>';
+        if ($form['spam']['tokens']) {
+            $hidden .= '<!--comet-form:' . $form['id'] . '-->';
+            $honeypot = '<!--comet-trap-->' . $honeypot;
+        }
         $captcha = (new FormCaptcha($this->ctx->site))->markup($form, $this->ctx->htmlLang(), $this->ctx->preview);
         $button = '<button type="' . ($this->annotating() ? 'button' : 'submit') . '" class="c-button c-button-' . $props['button_variant'] . ' c-button-md' . ($props['button_full_width'] ? ' c-button-block' : '') . '">' . Security::e($submit) . '</button>';
 
@@ -2575,6 +2589,9 @@ final class NodeRenderer
             $attributes .= ' style="' . Security::e($style) . '"';
         }
 
+        if (!empty($node['_entry_fields'])) {
+            $attributes .= ' data-entry-fields="' . Security::e(implode(' ', array_keys($node['_entry_fields']))) . '"';
+        }
         if ($this->annotating()) {
             $attributes .= ' data-node="' . Security::e($node['id']) . '" data-kind="' . Security::e($node['kind']) . '"';
         }

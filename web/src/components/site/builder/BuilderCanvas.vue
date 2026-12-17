@@ -28,12 +28,13 @@ import { activateTab, revealTabPanel } from "../../../../../cms/app/Site/assets/
 const props = defineProps({
   body: { type: Object, default: null },
   device: { type: String, default: "desktop" },
+  canEditLayouts: Boolean,
   selectedTemplatePart: { type: String, default: null },
   showParentOutlines: { type: Boolean, default: false },
 });
 
 /** rendered: the preview's response data, e.g. the template it showed around the content, and the body it was for. */
-const emit = defineEmits(["keydown", "select-template-part", "edit-field", "switch-page-area", "rendered"]);
+const emit = defineEmits(["keydown", "select-template-part", "edit-field", "switch-page-area", "add-content", "select-element", "rendered"]);
 const builder = useSiteBuilder();
 const { t } = useI18n();
 const frameRef = ref(null);
@@ -134,6 +135,22 @@ html.cometcms-css-picking .cometcms-resize{display:none!important;}
 /* The page builder of one entry: everything around its page content belongs to the layout. */
 .c-view-page-edit .c-page-content[data-drop-root]{
   outline:2px dashed color-mix(in srgb,#217f98 75%,transparent);
+  outline-offset:-2px;
+}
+
+.c-view-page-edit [data-entry-fields]:hover{
+  outline:2px solid #217f98;
+  outline-offset:3px;
+  cursor:pointer;
+}
+.c-view-page-edit [data-shared-layout]:hover:not(:has([data-entry-fields]:hover, [data-drop-root]:hover, [data-page-area]:hover)){
+  outline:1px dashed #ac477e;
+  outline-offset:-1px;
+  cursor:pointer;
+}
+
+.c-view-page-edit [data-shared-layout][data-shared-selected]{
+  outline:2px solid #ac477e;
   outline-offset:-2px;
 }
 
@@ -297,6 +314,8 @@ html.cometcms-css-picking .cometcms-resize{display:none!important;}
   background-color:rgba(148,163,184,.035);
 }
 
+[data-drop-root][data-add-content]:empty{cursor:pointer}
+[data-drop-root][data-add-content]:empty:hover{background:#f0f9ff;border-color:#0284c7}
 [data-drop-root]:empty::before{
   content:attr(data-empty-label);
   font:500 calc(13px * var(--cometcms-ui-scale,1))/1.4 system-ui,sans-serif;
@@ -659,8 +678,19 @@ function prepare(document) {
   showCssTarget(null);
 
   doc.querySelectorAll('[data-drop-root], [data-kind="tab"]').forEach((element) => {
-    element.setAttribute("data-empty-label", t("site.builder.dropHere"));
+    const body = element.matches(".c-view-page-edit .c-page-content[data-drop-root]");
+    const editable = body && !builder.translating.value && builder.pageEditing.value !== "structured";
+    element.toggleAttribute("data-add-content", editable);
+    element.setAttribute("data-empty-label", t(editable ? "site.page.addContent" : body ? "site.page.title" : "site.builder.dropHere"));
   });
+  doc.querySelectorAll(".c-view-page-edit main [data-entry-fields]").forEach(el => {
+    el.title = t("site.builder.entryFields");
+  });
+  if (props.canEditLayouts) {
+    doc.querySelectorAll(".c-view-page-edit main > .c-section").forEach(el => {
+      el.setAttribute("data-shared-layout", "");
+    });
+  }
   doc.querySelectorAll(".c-condition-off").forEach((element) => element.setAttribute("data-condition-label", t("site.condition.notMet")));
   doc.querySelectorAll("[data-page-area]").forEach((element) => {
     const label = builder.pageFields().find((field) => field.key === element.dataset.pageArea)?.label;
@@ -685,6 +715,7 @@ function prepare(document) {
   applySelection(false);
   applyHover();
   applyTemplatePartHover();
+  applySharedSelection();
   applyStatePreview();
   if (!resizing) {
     const edge = resizeEdge;
@@ -782,9 +813,17 @@ function applyHover() {
   else highlight(el);
 }
 
+/** Which of the layout's sections around a page's content is selected; re-applied after each update. */
+let sharedSection = -1;
+function applySharedSelection(part = props.selectedTemplatePart) {
+  doc?.querySelectorAll("[data-shared-layout]").forEach((el, index) => {
+    el.toggleAttribute("data-shared-selected", part === "section" && index === sharedSection);
+  });
+}
+
 function applyTemplatePartHover() {
   if (!doc || !templateHighlight) return;
-  const name = hoveredTemplatePart || props.selectedTemplatePart;
+  const name = hoveredTemplatePart || (props.selectedTemplatePart === "section" ? null : props.selectedTemplatePart);
   const part = name && doc.querySelector(`.c-${name}:not([data-drop-root])`);
   const rect = part && templatePartBounds(part);
   templateHighlight.hidden = !rect;
@@ -871,6 +910,11 @@ function onClick(event) {
     return;
   }
 
+  if (event.target.closest?.("[data-add-content]:empty")) {
+    builder.select(null);
+    emit("add-content");
+    return;
+  }
   const area = event.target.closest?.("[data-page-area]");
   if (area) {
     // An area without a field gets one in the layout first.
@@ -878,6 +922,19 @@ function onClick(event) {
     return;
   }
 
+  const bound = event.target.closest?.("[data-entry-fields]");
+  if (bound) {
+    emit("edit-field", { fields: bound.dataset.entryFields.split(" "), text: "" });
+    return;
+  }
+  if (!event.target.closest?.("[data-drop-root]") && event.target.closest?.("[data-shared-layout]")) {
+    // Part of the layout: selected, but locked here. The inspector leads to the layout.
+    builder.select(null);
+    sharedSection = [...doc.querySelectorAll("[data-shared-layout]")].indexOf(event.target.closest("[data-shared-layout]"));
+    applySharedSelection("section");
+    emit("select-template-part", "section");
+    return;
+  }
   const el = event.target.closest?.("[data-node]");
   const part = templatePartAt(event.target);
   selectedFromCanvas = true;
@@ -886,6 +943,8 @@ function onClick(event) {
   const cell = el?.dataset.kind === "table" && cellAt(event.target.closest?.("[data-cell]"));
   if (cell) builder.selectedCell.value = { id: el.dataset.node, ...cell };
   emit("select-template-part", part);
+  // Also when it was selected already: another panel may have covered its settings.
+  if (builder.selectedId.value) emit("select-element");
 }
 
 /**
@@ -1110,6 +1169,7 @@ function onDragStart(event) {
     ? element(builder.selectedId.value)
     : event.target.closest?.("[data-node]");
   if (!el) return;
+  if (builder.constrained.value && builder.isLockedRoot(el.dataset.node)) { event.preventDefault(); return; }
   showResizeEdge(null);
   builder.drag.value = { source: "move", id: el.dataset.node };
   event.dataTransfer.effectAllowed = "move";
@@ -1166,7 +1226,7 @@ function onPointerMove(event) {
     return;
   }
   if (resizing || moving || event.target === resizeHandle || moveHandle?.contains(event.target)) return;
-  showResizeEdge(builder.drag.value ? null : resizableEdgeAt(event.target, event.clientX));
+  showResizeEdge(builder.constrained.value || builder.drag.value ? null : resizableEdgeAt(event.target, event.clientX));
 }
 
 function contentWidth(el) {
@@ -1310,7 +1370,7 @@ function moveBounds(el) {
 /** The move grip sits on the selected element's top right corner, inside it without room above. */
 function placeMoveHandle(el, rect) {
   const node = findNode(builder.nodes.value, el.dataset.node);
-  moveHandle.hidden = !isPositioned(node) || builder.translating.value || builder.styleState.value !== "normal";
+  moveHandle.hidden = builder.constrained.value || !isPositioned(node) || builder.translating.value || builder.styleState.value !== "normal";
   if (moveHandle.hidden) return;
   const win = doc.defaultView;
   const top = rect.top + win.scrollY;
@@ -1535,7 +1595,10 @@ watch(() => builder.cssPicker.value, (picker) => {
 });
 watch([() => builder.styleState.value, () => builder.selectedId.value], applyStatePreview);
 watch([() => builder.device.value, () => builder.styleState.value], () => applySelection(false));
-watch(() => props.selectedTemplatePart, applyTemplatePartHover);
+watch(() => props.selectedTemplatePart, () => {
+  applyTemplatePartHover();
+  applySharedSelection();
+});
 // Labels follow the arrangement (Column ↔ Row) before the preview re-renders.
 watch(() => builder.nodeLabel(builder.selected.value), () => applySelection(false));
 
