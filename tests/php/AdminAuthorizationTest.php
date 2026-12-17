@@ -206,3 +206,49 @@ PHP;
     [$status] = comet_admin_request('nobody', $seed, 'GET', '/media/default/secret.txt', $action);
     assert_same(401, $status);
 });
+
+const COMET_FORM_READER_SEED = <<<'PHP'
+$roles->create(['label' => 'Form reader', 'permissions' => [
+    ['effect' => 'allow', 'actions' => ['dashboard.read'], 'resources' => ['*']],
+    ['effect' => 'allow', 'actions' => ['content.read'], 'resources' => ['content:inquiries:*']],
+    ['effect' => 'deny', 'actions' => ['content.read'], 'resources' => ['content:inquiries:hidden']],
+]]);
+$users->create('reader', 'secret-password', 'form-reader');
+$types = new \CometCMS\Content\ContentTypeRepository();
+foreach (['inquiries', 'private-form'] as $name) {
+    $types->save(['name' => $name, 'allow_submissions' => true, 'fields' => ['message' => ['type' => 'text']]]);
+}
+$folder = new \CometCMS\Site\FormSpamFolder(new \CometCMS\Site\SiteRepository());
+foreach (['inquiries', 'private-form'] as $name) {
+    $folder->hold(['type' => $name, 'spam' => ['days' => 1]], ['message' => $name], ['score' => 35, 'signals' => []]);
+}
+$content = \CometCMS\Content\ContentRepository::make();
+foreach (['hidden', 'visible'] as $slug) {
+    $content->save('inquiries', ['title' => $slug, 'slug' => $slug], ['id' => 'admin']);
+}
+$content->save('private-form', ['title' => 'Secret'], ['id' => 'admin']);
+PHP;
+
+test('spam review follows content read access and filters denied entries before counting', function (): void {
+    $seed = COMET_FORM_READER_SEED . "\n" . '$folder->moderate("mark", "hidden", ["id" => "admin"], "inquiries");';
+    $review = '(new \CometCMS\Controllers\Admin\SiteController(new \CometCMS\Core\Http()))->formSpam();';
+    [$status, $json] = comet_admin_request('reader', $seed, 'GET', '/admin/api/site/form-spam?type=inquiries', $review);
+    assert_same(200, $status);
+    assert_same(1, $json['data']['total']);
+    assert_same('inquiries', $json['data']['items'][0]['payload']['message']);
+    assert_same([], $json['data']['stats']);
+    assert_same(403, comet_admin_request('reader', $seed, 'GET', '/admin/api/site/form-spam?type=private-form', $review)[0]);
+    assert_same(404, comet_admin_request('reader', $seed, 'GET', '/admin/api/site/form-spam', $review)[0]);
+    assert_same(403, comet_admin_request('reader', $seed, 'POST', '/admin/api/site/form-spam',
+        '(new \CometCMS\Controllers\Admin\SiteController(new \CometCMS\Core\Http()))->moderateFormSpam();',
+        ['type' => 'inquiries', 'action' => 'mark', 'id' => 'visible'])[0]);
+});
+
+test('dashboard recent entries and counts exclude unreadable collections and entries', function (): void {
+    [$status, $json] = comet_admin_request('reader', COMET_FORM_READER_SEED, 'GET', '/admin/api/dashboard',
+        '(new \CometCMS\Controllers\Admin\DashboardController(new \CometCMS\Core\Http()))->dashboard();');
+    assert_same(200, $status);
+    assert_same(1, $json['data']['entries']);
+    assert_same(1, $json['data']['drafts']);
+    assert_same(['visible'], array_column($json['data']['recent'], 'title'));
+});

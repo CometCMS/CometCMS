@@ -78,9 +78,9 @@ final class FormSpamFolder
         }
     }
 
-    public function review(int $page = 1, ?string $type = null): array
+    public function review(int $page = 1, ?string $type = null, ?callable $visible = null): array
     {
-        return $this->store->synchronized(function () use ($page, $type) {
+        return $this->store->synchronized(function () use ($page, $type, $visible) {
             $this->prune();
             $paths = glob($this->store->path('items') . '/*.json') ?: [];
             $dates = array_map('filemtime', $paths);
@@ -97,6 +97,9 @@ final class FormSpamFolder
                 $row = $this->store->read('items', basename($path, '.json'));
                 if ($type !== null) {
                     if (($row['type'] ?? null) !== $type) continue;
+                    // Manually flagged entries retain their original author and publication state.
+                    $entry = $row['original'] ?? ['id' => $row['id'], 'status' => 'draft', 'author_id' => null];
+                    if ($visible && !$visible(['entry' => $entry])) continue;
                     $total++;
                     if ($total <= $offset || count($items) >= 20) continue;
                 }

@@ -24,23 +24,31 @@
     </PageHeader>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:grid-cols-4">
-      <MediaCategorySidebar
-        v-model="selectedCategory"
-        :categories="categories"
-        :stats-files="statsFiles"
-        :stats="mediaStats"
-        :dragged-file="draggedFile"
-        :selected-count="selectedCount"
-        :selected-names="selectedNames"
-        :can-manage="canAnyMedia('media.update')"
-        @categories-updated="onCategoriesUpdated"
-        @category-renamed="onCategoryRenamed"
-        @category-deleted="onCategoryDeleted"
-        @file-drop="onCategoryFileDrop"
-      />
+      <button type="button" class="btn-secondary justify-between md:hidden" aria-controls="media-categories"
+        :aria-expanded="categoriesOpen" @click="categoriesOpen = !categoriesOpen">
+        {{ t("media.categories") }}
+        <Icon :icon="categoriesOpen ? 'mdi:chevron-up' : 'mdi:chevron-down'" class="h-4 w-4" />
+      </button>
+      <div id="media-categories" class="min-w-0" :class="{ 'hidden md:block': !categoriesOpen }">
+        <MediaCategorySidebar
+          @update:model-value="categoriesOpen = false"
+          v-model="selectedCategory"
+          :categories="categories"
+          :stats-files="statsFiles"
+          :stats="mediaStats"
+          :dragged-file="draggedFile"
+          :selected-count="selectedCount"
+          :selected-names="selectedNames"
+          :can-manage="canAnyMedia('media.update')"
+          @categories-updated="onCategoriesUpdated"
+          @category-renamed="onCategoryRenamed"
+          @category-deleted="onCategoryDeleted"
+          @file-drop="onCategoryFileDrop"
+        />
+      </div>
 
       <section
-        class="card relative min-w-0 p-5 col-span-2 lg:col-span-3"
+        class="card relative min-w-0 p-5 md:col-span-2 lg:col-span-3"
         @dragenter.prevent="onContentDragEnter"
         @dragleave="onContentDragLeave"
         @dragover.prevent
@@ -727,8 +735,10 @@
             class="text-xs font-medium text-slate-400 uppercase tracking-wider block mb-2"
             >{{ t("media.usedIn") }}</label
           >
+          <p v-if="usageState === 'loading'" class="text-sm text-slate-500">{{ t("common.loading") }}</p>
+          <p v-else-if="usageState === 'failed'" class="text-sm text-amber-700">{{ t("media.usageUnknown") }}</p>
           <p
-            v-if="detailFileUsages.length === 0"
+            v-else-if="detailFileUsages.length === 0"
             class="text-sm text-slate-400"
           >
             {{ t("media.notUsed") }}
@@ -882,10 +892,12 @@
       v-model="showDeleteModal"
       :title="t('media.deleteFileTitle')"
       :message="t('media.deleteFileMessage', { name: deleteTarget?.name })"
-      :confirm-label="t('media.delete')"
-      :loading="deleting"
+      :confirm-label="t('common.deletePermanently')"
+      :loading="deleting || usageState === 'loading'"
       @confirm="executeDelete"
-    />
+    >
+      <p v-if="deleteWarning" role="alert" class="mt-3 text-sm font-medium text-amber-700">{{ deleteWarning }}</p>
+    </ConfirmModal>
 
     <ConfirmModal
       v-model="showBulkDeleteModal"
@@ -896,10 +908,12 @@
           itemLabel: mediaFileLabel(selectedCount),
         })
       "
-      :confirm-label="t('media.deleteSelected')"
-      :loading="bulkWorking"
+      :confirm-label="t('common.deletePermanently')"
+      :loading="bulkWorking || usageState === 'loading'"
       @confirm="executeBulkDelete"
-    />
+    >
+      <p v-if="deleteWarning" role="alert" class="mt-3 text-sm font-medium text-amber-700">{{ deleteWarning }}</p>
+    </ConfirmModal>
   </div>
 </template>
 
@@ -922,12 +936,7 @@ import { usePermissions } from "../composables/usePermissions.js";
 import MediaSizesPanel from "../components/MediaSizesPanel.vue";
 import { useHashTarget } from "../composables/useHashTarget.js";
 import { regenerateInBatches } from "../composables/useMediaSizes.js";
-import { useApiEndpointStore } from "../stores/apiEndpoint.js";
 import { useHeightTransition } from "../composables/useHeightTransition.js";
-import {
-  mediaDetailEndpoint,
-  mediaListEndpoint,
-} from "../composables/apiEndpoint.js";
 import LocalizedInput from "../components/LocalizedInput.vue";
 import { useI18n } from "../i18n/index.js";
 import {
@@ -957,9 +966,7 @@ const canSelectFiles = computed(() => canAnyMedia("media.update") || canAnyMedia
 const canEditDetail = computed(() =>
   detailFile.value ? canMedia("media.update", detailFile.value.category) : false,
 );
-const apiEndpointStore = useApiEndpointStore();
 const { t } = useI18n();
-const apiEndpointOwner = "media";
 const files = ref([]);
 const loading = ref(true);
 const uploading = ref(false);
@@ -1025,18 +1032,17 @@ async function loadUsers() {
   }
 }
 
-async function loadUsages() {
-  if (usagesLoaded || usagesRequest) return usagesRequest;
+async function loadUsages(refresh = false) {
+  if (usageState.value === "loading" || (!refresh && usageState.value === "ready")) return;
+  usageState.value = "loading";
 
-  usagesRequest = api.media.usages();
   try {
-    const res = await usagesRequest;
+    const res = await api.media.usages();
     usages.value = res.data ?? {};
-    usagesLoaded = true;
+    usageState.value = "ready";
   } catch {
     usages.value = {};
-  } finally {
-    usagesRequest = null;
+    usageState.value = "failed";
   }
 }
 const bulkWorking = ref(false);
@@ -1056,9 +1062,14 @@ const deleting = ref(false);
 const renamingFile = ref(false);
 const renameFileName = ref("");
 const renamingFileWorking = ref(false);
+const categoriesOpen = ref(false);
 const usages = ref({});
-let usagesLoaded = false;
-let usagesRequest = null;
+const usageState = ref("idle");
+const deleteWarning = computed(() => {
+  if (usageState.value === "failed") return t("media.usageUnknown");
+  const names = showBulkDeleteModal.value ? selectedNames.value : [deleteTarget.value?.name];
+  return names.some(name => usages.value[name]?.length) ? t("media.usageWarning") : "";
+});
 const usageFilter = ref("all");
 const activeFilterCount = computed(
   () =>
@@ -1102,18 +1113,6 @@ const pageStart = computed(() =>
 const pageEnd = computed(() =>
   Math.min(currentPage.value * pageSize.value, totalFiles.value),
 );
-const apiEndpointUrl = computed(() => {
-  if (showDetail.value && detailFile.value?.name) {
-    return mediaDetailEndpoint(detailFile.value.name);
-  }
-
-  return mediaListEndpoint({
-    limit: pageSize.value,
-    offset: (currentPage.value - 1) * pageSize.value,
-    q: search.value.trim(),
-    category: selectedCategory.value,
-  });
-});
 const allResultsSelected = computed(
   () => totalFiles.value > 0 && selectedCount.value >= totalFiles.value,
 );
@@ -1391,6 +1390,7 @@ async function executeRenameFile() {
 
 function confirmDelete(file) {
   deleteTarget.value = file;
+  loadUsages(true);
   showDeleteModal.value = true;
 }
 
@@ -1546,6 +1546,7 @@ async function updateFilesCategory(
 
 function confirmBulkDelete() {
   if (selectedCount.value === 0) return;
+  loadUsages(true);
   showBulkDeleteModal.value = true;
 }
 
@@ -1742,22 +1743,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (loadTimer) clearTimeout(loadTimer);
   document.removeEventListener("pointerdown", closeSortFilterMenu);
-  apiEndpointStore.clearEndpoint(apiEndpointOwner);
 });
-
-watch(
-  apiEndpointUrl,
-  (url) => {
-    apiEndpointStore.setEndpoint(
-      {
-        label: "Media",
-        url,
-      },
-      apiEndpointOwner,
-    );
-  },
-  { immediate: true },
-);
 
 watch([search, selectedCategory, mediaType, sortOrder, usageFilter], () => {
   scheduleLoad(true);

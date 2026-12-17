@@ -80,3 +80,13 @@ it('finds settings by any of their words in any order, only once something is ty
   await nextTick()
   expect(state.results.value.some((item) => item.id === 'setting:maintenance')).toBe(false)
 })
+
+it('searches beyond the first eight collections', async () => {
+  state.contentTypes.value = Array.from({ length: 10 }, (_, i) => ({ name: 'type-' + i, label: 'Type ' + i }))
+  list.mockImplementation(async name => ({ data: name === 'type-9' ? [{ id: 'late', title: 'Find me' }] : [] }))
+  state.query.value = 'Find me'
+  await nextTick()
+  await vi.advanceTimersByTimeAsync(200)
+  expect(list).toHaveBeenCalledTimes(10)
+  expect(state.results.value.find(item => item.id === 'entry:type-9:late')?.label).toBe('Find me')
+})

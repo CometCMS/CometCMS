@@ -21,9 +21,9 @@
         ]"
       >
         <div class="sidebar-header flex h-16 shrink-0 items-center justify-between gap-2 px-3">
-          <a :href="api.site.homePreviewUrl()" :title="t('site.preview.title')" class="sidebar-brand flex min-w-0 items-center" @click="sidebarOpen = false">
+          <router-link to="/dashboard" :title="t('app.nav.dashboard')" class="sidebar-brand flex min-w-0 items-center" @click="sidebarOpen = false">
             <img :src="logoSrc" alt="CometCMS" class="brand-logo h-10 w-auto max-w-full object-contain" />
-          </a>
+          </router-link>
           <button
             type="button"
             :aria-label="sidebarToggleLabel"
@@ -163,7 +163,7 @@
 
         <nav
           :aria-label="t('app.actions.primaryNavigation')"
-          class="nav-scrollbar flex-1 overflow-y-auto px-3 pb-4"
+          class="nav-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pb-4"
         >
           <div v-for="group in navGroups" :key="group.key" class="sidebar-nav-group" role="group" :aria-label="group.label">
             <div v-if="group.label" class="sidebar-text sidebar-label" aria-hidden="true">{{ group.label }}</div>
@@ -243,6 +243,12 @@
           </div>
         </nav>
 
+        <div v-if="site.websiteUrl" class="shrink-0 border-t border-sidebar-border px-3 py-1">
+          <a :href="site.websiteUrl" target="_blank" rel="noopener" class="nav-link" :aria-label="t('site.openWebsite')" :title="t('site.openWebsite')">
+            <Icon icon="mdi:open-in-new" class="h-5 w-5 shrink-0" />
+            <span class="sidebar-text">{{ t('site.openWebsite') }}</span>
+          </a>
+        </div>
         <!-- User footer -->
         <div
           ref="accountMenuRef"
@@ -274,7 +280,13 @@
                 />
                 {{ t("app.account.profile") }}
               </RouterLink>
+              <a href="https://cometcms.github.io/documentation/" target="_blank" rel="noopener" role="menuitem"
+                class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-50" @click="closeAccountMenu">
+                <Icon icon="mdi:book-open-page-variant-outline" class="h-4 w-4" />
+                {{ t("dashboard.stats.documentation") }}
+              </a>
               <RouterLink
+                v-if="auth.can('updates.read')"
                 to="/update"
                 role="menuitem"
                 class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50"
@@ -356,7 +368,7 @@
         >
           <Icon icon="mdi:menu" class="w-6 h-6" />
         </button>
-        <img :src="logoSrc" alt="CometCMS" class="brand-logo h-7 w-auto" />
+        <router-link to="/dashboard"><img :src="logoSrc" alt="CometCMS" class="brand-logo h-7 w-auto" /></router-link>
         <button
           type="button"
           class="sidebar-action ml-auto p-1 transition-colors"
@@ -375,14 +387,13 @@
           <slot />
         </div>
       </main>
-      <ApiEndpointFooter />
     </div>
   </div>
 </template>
 
 <script setup>
 import { ADMIN_API_BASE, adminAsset } from "../basePath.js";
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Icon } from "@iconify/vue";
 import { useAuthStore } from "../stores/auth.js";
@@ -396,7 +407,6 @@ import {
 } from "../api/index.js";
 import { logoForTheme, resolvedMode } from "../theme.js";
 import { useI18n } from "../i18n/index.js";
-import ApiEndpointFooter from "./ApiEndpointFooter.vue";
 import ToastStack from "./ToastStack.vue";
 import CommandPalette from "./CommandPalette.vue";
 import { updateAvailable, useUnreadSubmissions } from "../composables/navigationBadges.js";
@@ -463,6 +473,7 @@ const workspaces = ref([]);
 const canSwitchWorkspaces = computed(() => workspaces.value.length > 1 || auth.can("workspaces.manage"));
 const selectedWorkspace = ref(getActiveWorkspace());
 const unread = useUnreadSubmissions(auth, selectedWorkspace, contentTypes);
+provide("unreadSubmissions", unread);
 // Keep management searchable and reachable if the switcher failed to load.
 const navGroups = computed(() => {
   const hasSwitcher = workspaces.value.length > 0 && auth.can("workspaces.read");
@@ -711,7 +722,7 @@ async function handleLogout() {
 /* Modern sidebar scrollbar */
 .nav-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgb(var(--color-sidebar-text) / 0.22) transparent;
+  scrollbar-color: rgb(var(--color-sidebar-text) / 0.46) transparent;
   scrollbar-gutter: stable;
 }
 
@@ -724,7 +735,7 @@ async function handleLogout() {
 }
 
 .nav-scrollbar::-webkit-scrollbar-thumb {
-  background: rgb(var(--color-sidebar-text) / 0.16);
+  background: rgb(var(--color-sidebar-text) / 0.32);
   border: 3px solid transparent;
   border-radius: 999px;
   background-clip: padding-box;

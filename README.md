@@ -105,7 +105,7 @@ The embedded MCP uses the same access tokens and permission grants as the REST A
 
 ## Website
 
-Each workspace can publish a website rendered by PHP on the same server. Enable **Page Builder** in a content type’s settings and choose its page URLs (for example, `/blog/{slug}`). Set a homepage under **Website → Website settings → General**. The site goes online when it has a homepage or a content type with frontend pages enabled. Private content types and unpublished entries stay hidden from visitors. Authorized editors can preview drafts.
+Each workspace can publish a website rendered by PHP on the same server. Turn on **Enable public pages** in the content type’s **Page Builder** tab and choose its page URLs (for example, `/blog/{slug}`). Set a homepage under **Website → Settings → General**. The site goes online when it has a homepage or a content type with frontend pages enabled. Private content types and unpublished entries stay hidden from visitors. Authorized editors can preview drafts.
 
 A page has two parts: a **layout** (header, footer, shared sections and a content area) and the page’s own **content** inside that area. The page builder shows both on one canvas, with a **Content / Layout** switch at the top that decides which one you edit.
 
@@ -147,7 +147,7 @@ Choose a protection level under **Content types → Forms → Spam protection**.
 
 Native checks work without JavaScript or cookies. Existing CAPTCHA settings continue to challenge every visitor. With adaptive CAPTCHA enabled, the browser loads the provider only when a submission reaches the review threshold and scores below 90. A successful challenge releases that submission. Without JavaScript, suspicious submissions go to review. Scores of 90 or more always go to review unless immediate discard is enabled.
 
-Administrators can open **Spam folder** from a form’s entry list to review just that content type. Under **Website → Forms**, they can review scores and reasons across all forms, restore submissions as drafts or permanently delete them. The entry editor also lets administrators mark saved entries as spam. New quarantined submissions and their attachments stay outside content and the media library. Existing media linked to manually flagged entries remains in the library. The default retention period is 30 days from quarantine. Cleanup runs on review and periodically during form traffic. Counters are cumulative for the workspace. A full folder rejects further suspicious submissions until space is available. The default limit is 1,000 items per workspace, configurable via `site.forms.quarantine_limit`.
+Anyone with read access to a collection can open **Spam folder** from its entry list and review permitted submissions. Administrators with website management access can restore submissions or permanently delete them. Use **Content types → Forms** for individual form settings and **Website → Settings → Forms & spam protection** for shared CAPTCHA keys. The entry editor also lets administrators mark saved entries as spam. New quarantined submissions and their attachments stay outside content and the media library. Existing media linked to manually flagged entries remains in the library. The default retention period is 30 days from quarantine. Cleanup runs on review and periodically during form traffic. Counters are cumulative for the workspace. A full folder rejects further suspicious submissions until space is available. The default limit is 1,000 items per workspace, configurable via `site.forms.quarantine_limit`.
 
 By default, the server allows five attempts per form and 20 across forms per IP in ten minutes. Configure `site.forms.rate_limit_attempts`, `workspace_attempts` and `rate_limit_window_seconds` on the server. Behind a reverse proxy, list only exact proxy IPs that append the client address to `X-Forwarded-For` in `site.forms.trusted_proxies`. Other clients cannot override their IP with that header. Repeat detection compares keyed fingerprints within each workspace for ten minutes.
 
@@ -233,8 +233,10 @@ Installation replaces release-owned application files and folders while preservi
 | `/admin/connect/access-tokens` | Access tokens                              |
 | `/admin/backups`               | Backup and restore                         |
 | `/admin/connect/webhooks`      | Outbound webhooks                          |
-| `/admin/page-builder`          | Website design, templates, menus and fonts |
-| `/admin/website/general`       | Homepage, languages and website settings   |
+| `/admin/page-builder`          | Website design, layouts, menus and fonts   |
+| `/admin/website/general`       | Homepage, identity and website settings    |
+| `/admin/website/languages`     | Workspace languages and default language   |
+| `/admin/website/forms`         | Forms and shared CAPTCHA keys              |
 | `/admin/website/workspaces`    | Workspace management                       |
 | `/admin/update`                | GitHub release updates                     |
 

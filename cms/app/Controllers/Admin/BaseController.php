@@ -211,6 +211,7 @@ abstract class BaseController
                     $accessibleContentTypes[] = [
                         'name' => $name,
                         'label' => $type['label'] ?? $name,
+                        'singular_label' => $type['singular_label'] ?? '',
                         'icon' => $type['icon'] ?? null,
                         'allow_submissions' => !empty($type['allow_submissions']),
                     ];
@@ -229,7 +230,6 @@ abstract class BaseController
             'capabilities' => $this->permissions->capabilities($user),
             ...UserRepository::appearance($user),
             'language' => $user['language'] ?? 'en',
-            'show_api_footer' => $user['show_api_footer'] ?? true,
             'builder_preferences' => array_replace(UserRepository::BUILDER_PREFERENCES, $user['builder_preferences'] ?? []),
             'builder_preferences_defaults' => UserRepository::BUILDER_PREFERENCES,
             'has_avatar' => $this->avatarPath((string) $user['id']) !== null,

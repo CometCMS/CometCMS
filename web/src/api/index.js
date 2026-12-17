@@ -433,7 +433,7 @@ export const api = {
     status:       (params = {})          => request('GET',    withQuery('/site/status', params)),
     links:        (type, id, params = {}) => request('GET',   withQuery(`/site/links/${type}/${encodeURIComponent(id)}`, params)),
     saveSettings: (data)                 => request('PUT',    '/site/settings', data),
-    formSpam: (page, type)               => request('GET', '/site/form-spam?' + new URLSearchParams({ page, ...(type ? { type } : {}) })),
+    formSpam: (page, type)               => request('GET', '/site/form-spam?' + new URLSearchParams({ page, type })),
     moderateFormSpam: (data)             => request('POST', '/site/form-spam', data),
     saveMailSettings: (data)             => request('PUT',    '/site/mail-settings', data),
     testMail: (to)                       => request('POST',   '/site/mail-test', { to }),

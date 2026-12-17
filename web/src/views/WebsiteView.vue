@@ -14,7 +14,7 @@
             {{ !site.data.settings.enabled ? t("site.status.off") : site.data.settings.maintenance ? t("site.status.maintenance") : t("site.status.live") }}
           </span>
         </div>
-        <p v-if="activeTab !== 'extensions'" class="mt-0.5 text-sm text-slate-500">{{ t(showsWorkspaces ? "workspaces.description" : "website.description") }}</p>
+        <p v-if="activeTab !== 'extensions'" class="mt-0.5 text-sm text-slate-500">{{ t(showsWorkspaces ? "workspaces.description" : `website.description.${activeTab}`) }}</p>
       </div>
 
       <a
@@ -50,7 +50,7 @@
       :aria-label="t('website.navigation')"
     >
       <!-- One language switcher for every localized field on the page -->
-      <template v-if="editsSite && activeTab !== 'extensions' && activeTab !== 'mail' && site.draft" #end><LanguageTabs /></template>
+      <template v-if="editsSite && ['general', 'seo'].includes(activeTab) && site.draft" #end><LanguageTabs /></template>
     </TabNavigation>
 
     <WorkspacesPanel v-if="showsWorkspaces" />
@@ -93,6 +93,7 @@
         <SiteMailPanel v-if="activeTab === 'mail'" />
         <SiteFormsPanel v-else-if="activeTab === 'forms'" />
         <SiteSeoPanel v-else-if="activeTab === 'seo'" />
+        <SiteLanguagesPanel v-else-if="activeTab === 'languages'" />
         <SiteGeneralPanel v-else />
       </template>
     </template>
@@ -118,6 +119,7 @@ import LoadingSpinner from "../components/LoadingSpinner.vue";
 import TabNavigation from "../components/TabNavigation.vue";
 import LanguageTabs from "../components/LanguageTabs.vue";
 import WorkspacesPanel from "../components/WorkspacesPanel.vue";
+import SiteLanguagesPanel from "../components/site/SiteLanguagesPanel.vue";
 import SiteGeneralPanel from "../components/site/SiteGeneralPanel.vue";
 import SiteSeoPanel from "../components/site/SiteSeoPanel.vue";
 import SiteMailPanel from "../components/site/SiteMailPanel.vue";
@@ -140,7 +142,7 @@ const contentTypes = useContentTypesStore();
 const toast = useToastStore();
 const { t } = useI18n();
 provideLanguageSwitcher();
-/** Settings and the workspace languages edited on the General tab save together. */
+/** Settings and the workspace languages edited on the Languages tab save together. */
 const PARTS = ["languages", "settings", "form_settings", "mail_settings"];
 const isDirty = computed(() => site.dirtyParts.some((part) => PARTS.includes(part)));
 const { leavePromptOpen, confirmLeave } = useUnsavedChangesGuard(isDirty);
@@ -149,6 +151,7 @@ const tabs = computed(() =>
   auth.can("site.manage")
     ? [
         { value: "general", label: t("website.tab.general"), icon: "mdi:cog-outline", to: "/website/general" },
+        { value: "languages", label: t("site.overview.languages"), icon: "mdi:translate", to: "/website/languages" },
         { value: "seo", label: t("website.tab.seo"), icon: "mdi:magnify", to: "/website/seo" },
         ...(auth.user?.role === "admin"
           ? [{ value: "mail", label: t("website.tab.mail"), icon: "mdi:email-outline", to: "/website/mail" }]

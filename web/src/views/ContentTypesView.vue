@@ -27,15 +27,15 @@
       </EmptyState>
     </div>
 
-    <div v-else class="card overflow-x-auto">
-      <table class="data-table">
+    <div v-else class="card min-w-0 overflow-x-auto">
+      <table class="data-table max-sm:table-fixed">
         <thead>
           <tr>
             <th class="w-10 !px-2"><span class="sr-only">{{ t("contentTypes.reorderHint") }}</span></th>
             <th>{{ t("contentTypes.label") }}</th>
-            <th>{{ t("contentTypes.fields") }}</th>
-            <th>{{ t("site.typeCard.title") }}</th>
-            <th><span class="sr-only">{{ t("common.moreActions") }}</span></th>
+            <th class="max-sm:hidden">{{ t("contentTypes.fields") }}</th>
+            <th class="max-sm:hidden">{{ t("site.typeCard.title") }}</th>
+            <th class="max-sm:w-28"><span class="sr-only">{{ t("common.moreActions") }}</span></th>
           </tr>
         </thead>
         <TransitionGroup tag="tbody" name="ct-sort">
@@ -73,7 +73,7 @@
             </td>
             <td>
               <div class="flex items-center gap-3">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">
+                <span class="flex h-9 w-9 shrink-0 max-sm:hidden items-center justify-center rounded-lg bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">
                   <Icon :icon="type.icon || defaultIcon" class="h-[18px] w-[18px]" />
                 </span>
                 <div class="min-w-0">
@@ -82,10 +82,10 @@
                 </div>
               </div>
             </td>
-            <td class="tabular-nums text-slate-600">
+            <td class="tabular-nums text-slate-600 max-sm:hidden">
               {{ Object.keys(type.fields ?? {}).length }}
             </td>
-            <td>
+            <td class="max-sm:hidden">
               <span v-if="type.visibility === 'private'" class="text-slate-500" :title="t('site.typeCard.private')">
                 {{ t("contentTypeEdit.private") }}
               </span>
@@ -99,17 +99,20 @@
               <span v-else class="text-slate-400" :title="t('contentTypes.frontendUnavailable')">—</span>
             </td>
             <td class="text-right">
-              <div class="flex items-center justify-end gap-2" @click.stop>
-                <router-link :to="contentLink(type)" class="btn-secondary btn-sm">
-                  {{ t("contentTypes.browse") }}
+              <div class="flex items-center justify-end gap-2 max-sm:gap-1" @click.stop>
+                <router-link :to="contentLink(type)" class="btn-secondary btn-sm max-sm:!px-2" :aria-label="t('contentTypes.browse')" :title="t('contentTypes.browse')">
+                  <Icon icon="mdi:format-list-bulleted" class="h-4 w-4 sm:hidden" />
+                  <span class="max-sm:hidden">{{ t("contentTypes.browse") }}</span>
                 </router-link>
                 <router-link
                   v-if="canSchema('schema.update', type.name)"
                   :to="`/content-types/${type.name}/edit`"
-                  class="btn-secondary btn-sm"
+                  :aria-label="t('contentTypes.edit')"
+                  :title="t('contentTypes.edit')"
+                  class="btn-secondary btn-sm max-sm:!px-2"
                 >
                   <Icon icon="mdi:pencil-outline" class="h-3.5 w-3.5" />
-                  {{ t("contentTypes.edit") }}
+                  <span class="max-sm:hidden">{{ t("contentTypes.edit") }}</span>
                 </router-link>
               </div>
             </td>
@@ -124,12 +127,10 @@
 import LoadingSpinner from "../components/LoadingSpinner.vue";
 import PageHeader from "../components/PageHeader.vue";
 import EmptyState from "../components/EmptyState.vue";
-import { ref, onBeforeUnmount, onMounted } from "vue";
+import { ref, onMounted } from "vue";
 import { Icon } from "@iconify/vue";
 import { useRouter } from "vue-router";
 import { api } from "../api/index.js";
-import { contentTypesEndpoint } from "../composables/apiEndpoint.js";
-import { useApiEndpointStore } from "../stores/apiEndpoint.js";
 import { useContentTypesStore } from "../stores/contentTypes.js";
 import { useToastStore } from "../stores/toast.js";
 import { useI18n } from "../i18n/index.js";
@@ -139,12 +140,10 @@ const loading = ref(true);
 const types = ref([]);
 const defaultIcon = "mdi:file-document-outline";
 const router = useRouter();
-const apiEndpointStore = useApiEndpointStore();
 const typesStore = useContentTypesStore();
 const toast = useToastStore();
 const { t } = useI18n();
 const { canSchema } = usePermissions();
-const apiEndpointOwner = "content-types-list";
 const draggedName = ref("");
 const dropTargetName = ref("");
 const savingOrder = ref(false);
@@ -152,14 +151,6 @@ const websiteStatus = ref(null);
 let clickAfterDrag = false;
 
 onMounted(async () => {
-  apiEndpointStore.setEndpoint(
-    {
-      label: "Content types",
-      url: contentTypesEndpoint(),
-    },
-    apiEndpointOwner,
-  );
-
   try {
     const [typeResult, siteResult] = await Promise.allSettled([
       api.contentTypes.list(),
@@ -174,10 +165,6 @@ onMounted(async () => {
   } finally {
     loading.value = false;
   }
-});
-
-onBeforeUnmount(() => {
-  apiEndpointStore.clearEndpoint(apiEndpointOwner);
 });
 
 function openType(name) {

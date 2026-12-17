@@ -361,7 +361,9 @@ final class MediaController extends BaseController
                 continue;
             }
 
+            $visible = $this->itemFilter($user, 'content.read', ['type' => 'content', 'collection' => $collection]);
             foreach ($entries as $entry) {
+                if ($visible && !$visible(['entry' => $entry])) continue;
                 $id = (string) ($entry['id'] ?? '');
 
                 if ($id === '') {

@@ -61,12 +61,12 @@ describe('admin navigation', () => {
   it('mirrors website settings tabs and highlights forms and extensions', () => {
     const site = useSiteStore()
     expect(item('website-settings').children.map((entry) => entry.to)).toEqual([
-      '/website/general', '/website/seo',
+      '/website/general', '/website/languages', '/website/seo',
     ])
     site.data = { ...site.data, types: [{ name: 'contact', allow_submissions: true }] }
     const settings = item('website-settings')
     expect(settings.children.map((entry) => entry.to)).toEqual([
-      '/website/general', '/website/seo', '/website/forms',
+      '/website/general', '/website/languages', '/website/seo', '/website/forms',
     ])
     expect(navigation.isActive(settings, '/website/forms')).toBe(true)
     expect(navigation.isActive(settings, '/website/extensions')).toBe(false)
@@ -100,7 +100,8 @@ describe('admin navigation', () => {
 
   it('highlights only the current destination, including default tabs and entry editors', () => {
     const settings = item('website-settings')
-    const [general, seo] = settings.children
+    const [general, languages, seo] = settings.children
+    expect(navigation.isActive(languages, '/website/languages')).toBe(true)
     expect(navigation.isActive(general, '/website')).toBe(true)
     expect(navigation.isActive(general, '/website/seo')).toBe(false)
     expect(navigation.isActive(seo, '/website/seo')).toBe(true)

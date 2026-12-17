@@ -76,7 +76,7 @@ it('uses labels that exist and links to sections that exist', async () => {
   }
   const sources = [
     '../views/ProfileView.vue', '../views/PageBuilderView.vue', '../components/site/builder/SiteDesignPanel.vue',
-    '../components/site/SiteGeneralPanel.vue', '../components/site/SiteSeoPanel.vue',
+    '../components/site/SiteGeneralPanel.vue', '../components/site/SiteLanguagesPanel.vue', '../components/site/SiteSeoPanel.vue',
   ].map((path) => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n')
   const hashes = settingItems.value.map((item) => item.to.hash?.slice(1)).filter((hash) => hash && hash !== 'image-sizes')
   for (const hash of hashes) expect(sources).toContain(`id="${hash}"`)

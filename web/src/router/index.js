@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { usePermissions } from '../composables/usePermissions.js'
 import { useAuthStore } from '../stores/auth.js'
 import { setActiveWorkspace } from '../api/index.js'
 import { ADMIN_BASE } from '../basePath.js'
@@ -47,8 +48,8 @@ const routes = [
     component: () => import('../views/ContentSpamView.vue'),
     meta: { requiresAuth: true },
     beforeEnter: (to) => {
-      const auth = useAuthStore()
-      if (auth.user?.role !== 'admin' || !auth.can('site.manage')) return `/content/${to.params.collection}`
+      const { canContent } = usePermissions()
+      if (!canContent('content.read', to.params.collection)) return '/dashboard'
     },
   },
   {
@@ -114,7 +115,7 @@ const routes = [
     meta: { requiresAuth: true, bare: true, viewKey: 'page-builder-editor' },
   },
   {
-    path: '/website/:tab(general|seo|forms|mail|extensions|workspaces)?',
+    path: '/website/:tab(general|languages|seo|forms|mail|extensions|workspaces)?',
     component: () => import('../views/WebsiteView.vue'),
     meta: { requiresAuth: true },
   },
@@ -144,6 +145,8 @@ router.beforeEach(async (to) => {
   if (auth.isAuthenticated && typeof to.query.workspace === 'string' && auth.can('workspaces.read')) {
     setActiveWorkspace(to.query.workspace)
   }
+
+  if (to.path === '/website/general' && to.hash === '#languages') return { path: '/website/languages', query: to.query }
 
   if (auth.notSetUp && to.path !== '/setup') {
     return '/setup'

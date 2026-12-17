@@ -1,19 +1,13 @@
 <template>
   <section class="card space-y-4 p-6">
     <div class="flex items-center justify-between gap-3">
-      <h2 class="card-title">{{ t(collection ? 'spam.pending' : 'spam.folder') }} ({{ folder.total }})</h2>
+      <h2 class="card-title">{{ t('spam.pending') }} ({{ folder.total }})</h2>
       <button type="button" class="btn-secondary" :disabled="busy" @click="load(1)">{{ t('spam.refresh') }}</button>
     </div>
-    <dl v-if="!collection" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <div v-for="key in ['accepted','held','blocked','limited']" :key="key" class="rounded-lg bg-slate-50 p-3">
-        <dt class="text-xs text-slate-600">{{ t('spam.' + key) }}</dt>
-        <dd class="text-lg font-semibold">{{ folder.stats[key] || 0 }}</dd>
-      </div>
-    </dl>
     <p v-if="error" role="alert" class="text-sm text-red-600">{{ error }}</p>
     <p v-else-if="!busy && !folder.total" class="text-sm text-slate-500">{{ t('spam.empty') }}</p>
     <details v-for="item in folder.items" :key="item.id" class="space-y-3 border-t border-slate-200 pt-3 text-sm">
-      <summary class="cursor-pointer font-medium"><template v-if="!collection">{{ item.type }} · </template>{{ new Date(item.created_at).toLocaleString() }} · {{ t('spam.score') }} {{ item.score }}</summary>
+      <summary class="cursor-pointer font-medium">{{ new Date(item.created_at).toLocaleString() }} · {{ t('spam.score') }} {{ item.score }}</summary>
       <div class="flex flex-wrap gap-2">
         <span v-for="(points, key) in item.signals" :key="key" class="badge bg-amber-50 text-amber-800">{{ t('spam.' + key) }} +{{ points }}</span>
       </div>
@@ -24,7 +18,7 @@
         </div>
       </dl>
       <p class="text-xs text-slate-500">{{ t('spam.expires') }} {{ new Date(item.expires * 1000).toLocaleDateString() }}</p>
-      <div class="flex flex-wrap gap-2">
+      <div v-if="canModerate" class="flex flex-wrap gap-2">
         <button type="button" class="btn-secondary" :disabled="busy" @click="moderate('restore', item.id)">{{ t('spam.restore') }}</button>
         <button type="button" class="btn-danger" :disabled="busy" @click="moderate('delete', item.id)">{{ t('spam.delete') }}</button>
       </div>
@@ -38,14 +32,17 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { api, getActiveWorkspace } from '../../api/index.js';
 import { useI18n } from '../../i18n/index.js';
+import { useAuthStore } from '../../stores/auth.js';
 import { useSiteStore } from '../../stores/site.js';
 
-const props = defineProps({ collection: { type: String, default: '' } });
+const props = defineProps({ collection: { type: String, required: true } });
 const { t } = useI18n();
 const site = useSiteStore();
+const auth = useAuthStore();
+const canModerate = computed(() => auth.user?.role === 'admin' && auth.can('site.manage'));
 const empty = () => ({ items: [], total: 0, stats: {} });
 const folder = ref(empty());
 const busy = ref(false);

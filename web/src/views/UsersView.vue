@@ -250,19 +250,15 @@ import ConfirmModal from "../components/ConfirmModal.vue";
 import PageHeader from "../components/PageHeader.vue";
 import UsersRolesTabs from "../components/UsersRolesTabs.vue";
 import { Icon } from "@iconify/vue";
-import { ref, computed, onBeforeUnmount, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { api } from "../api/index.js";
-import { usersAdminEndpoint } from "../composables/apiEndpoint.js";
-import { useApiEndpointStore } from "../stores/apiEndpoint.js";
 import { useAuthStore } from "../stores/auth.js";
 import { useToastStore } from "../stores/toast.js";
 import { useI18n } from "../i18n/index.js";
 
 const auth = useAuthStore();
-const apiEndpointStore = useApiEndpointStore();
 const toast = useToastStore();
 const { t } = useI18n();
-const apiEndpointOwner = "users";
 const loading = ref(true);
 const users = ref([]);
 const roles = ref([]);
@@ -400,19 +396,4 @@ async function executeDeleteUser() {
 }
 
 onMounted(load);
-
-onMounted(() => {
-  apiEndpointStore.setEndpoint(
-    {
-      label: "Users",
-      authLabel: "AUTH",
-      url: usersAdminEndpoint(),
-    },
-    apiEndpointOwner,
-  );
-});
-
-onBeforeUnmount(() => {
-  apiEndpointStore.clearEndpoint(apiEndpointOwner);
-});
 </script>

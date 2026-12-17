@@ -21,9 +21,6 @@ vi.mock('../stores/auth.js', () => ({
   useAuthStore: () => ({ user: { id: 'author' }, can: (action) => action !== 'users.read' }),
 }))
 vi.mock('../stores/toast.js', () => ({ useToastStore: () => ({ success: vi.fn(), error: vi.fn() }) }))
-vi.mock('../stores/apiEndpoint.js', () => ({
-  useApiEndpointStore: () => ({ setEndpoint: vi.fn(), clearEndpoint: vi.fn() }),
-}))
 vi.mock('../composables/useLanguages.js', async () => {
   const { ref } = await import('vue')
   return { useLanguages: () => ({ activeLocale: ref('de') }) }

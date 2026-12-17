@@ -103,7 +103,6 @@ final class UserRepository
             'theme' => 'blue',
             'color_mode' => 'light',
             'language' => 'en',
-            'show_api_footer' => true,
             'builder_preferences' => self::BUILDER_PREFERENCES,
             'created_at' => Security::now(),
         ];
@@ -189,9 +188,6 @@ final class UserRepository
             $user['language'] = $language;
         }
 
-        if (array_key_exists('show_api_footer', $data)) {
-            $user['show_api_footer'] = (bool) $data['show_api_footer'];
-        }
 
         if (array_key_exists('builder_preferences', $data)) {
             $preferences = $data['builder_preferences'];

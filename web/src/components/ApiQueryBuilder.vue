@@ -1031,9 +1031,9 @@ async function loadMediaCategories() {
 async function copy(value) {
   try {
     await navigator.clipboard.writeText(value);
-    toast.success(t("apiFooter.copied"));
+    toast.success(t("apiQuery.copied"));
   } catch {
-    toast.error(t("apiFooter.copyFailed"));
+    toast.error(t("apiQuery.copyFailed"));
   }
 }
 </script>

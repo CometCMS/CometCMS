@@ -225,48 +225,6 @@
     --tw-ring-color: rgb(255 255 255 / 0.08);
   }
 
-  :where(:root[data-mode="dark"]) .api-endpoint-footer {
-    background-color: rgb(var(--color-surface) / 0.92);
-    border-color: rgb(255 255 255 / 0.08);
-    color: rgb(var(--color-slate-500));
-    box-shadow: 0 -10px 24px rgb(0 0 0 / 0.3);
-  }
-
-  :where(:root[data-mode="dark"]) :is(.api-endpoint-footer-link, .api-endpoint-footer-icon, .api-endpoint-footer-dismiss) {
-    color: rgb(var(--color-slate-500));
-  }
-
-  :where(:root[data-mode="dark"]) :is(.api-endpoint-footer-link, .api-endpoint-footer-dismiss):hover {
-    color: rgb(var(--color-slate-900));
-  }
-
-  :where(:root[data-mode="dark"]) .api-endpoint-footer-badge {
-    background-color: rgb(var(--color-theme-50));
-    color: rgb(var(--color-theme-text));
-    --tw-ring-color: rgb(var(--color-theme-200));
-  }
-
-  :where(:root[data-mode="dark"]) .api-endpoint-footer-url {
-    background-color: rgb(var(--color-inset));
-    border-color: rgb(var(--color-slate-200));
-    color: rgb(var(--color-slate-700));
-    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.3);
-  }
-
-  :where(:root[data-mode="dark"]) .api-endpoint-footer-method {
-    color: rgb(var(--color-theme-text));
-  }
-
-  :where(:root[data-mode="dark"]) .api-endpoint-footer-url .btn-secondary {
-    background-color: rgb(var(--color-raised));
-    border-color: rgb(var(--color-slate-300));
-    color: rgb(var(--color-slate-800));
-  }
-
-  :where(:root[data-mode="dark"]) .api-endpoint-footer-url .btn-secondary:hover {
-    background-color: rgb(var(--color-slate-200));
-    color: rgb(var(--color-slate-950));
-  }
 }
 
 /* ------------------------------------------------------------------------ */

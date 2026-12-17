@@ -33,8 +33,13 @@
           </button>
         </nav>
 
+        <router-link v-if="contentTypeSchema?.allow_submissions && auth.can('schema.update', `schema:${collection}`)"
+          :to="`/content-types/${collection}/edit#submissions`" class="btn-secondary">
+          <Icon icon="mdi:cog-outline" class="h-4 w-4" />
+          {{ t("site.forms.editForm") }}
+        </router-link>
         <router-link
-          v-if="contentTypeSchema?.allow_submissions && auth.user?.role === 'admin' && auth.can('site.manage')"
+          v-if="contentTypeSchema?.allow_submissions && canContent('content.read', collection)"
           :to="`/spam/${collection}`" class="btn-secondary">
           <Icon icon="mdi:alert-octagon-outline" class="h-4 w-4" />
           {{ t("spam.folder") }}
@@ -506,9 +511,7 @@ import { useContentStore } from "../stores/content.js";
 import { useToastStore } from "../stores/toast.js";
 import { useAuthStore } from "../stores/auth.js";
 import { usePermissions } from "../composables/usePermissions.js";
-import { useApiEndpointStore } from "../stores/apiEndpoint.js";
 import { api, getActiveWorkspace } from "../api/index.js";
-import { contentCollectionEndpoint } from "../composables/apiEndpoint.js";
 import { resolveLocalizedTree } from "../composables/localizedValues.js";
 import { useI18n } from "../i18n/index.js";
 import {
@@ -550,9 +553,7 @@ const canSelectEntries = computed(() =>
     canContent(action, collection.value),
   ),
 );
-const apiEndpointStore = useApiEndpointStore();
 const { locale, t } = useI18n();
-const apiEndpointOwner = "content-list";
 const users = ref([]);
 const userMap = computed(() =>
   Object.fromEntries(users.value.map((u) => [u.id, u])),
@@ -1159,17 +1160,6 @@ const defaultLocale = computed(
 const orderedContentTypeLocales = computed(() =>
   orderLocales(contentTypeLocales.value, defaultLocale.value),
 );
-const apiEndpointUrl = computed(() =>
-  contentCollectionEndpoint({
-    collection: collection.value,
-    limit: pageSize.value,
-    offset: pageOffset.value,
-    sortKey: apiSortKey(sortKey.value),
-    sortDir: sortDir.value,
-    q: filters.value.q.trim(),
-    locale: defaultLocale.value,
-  }),
-);
 const totalEntries = computed(() => col.value.meta.total ?? 0);
 const currentOffset = computed(() => col.value.meta.offset ?? pageOffset.value);
 const currentLimit = computed(() => col.value.meta.limit ?? pageSize.value);
@@ -1362,26 +1352,7 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   document.removeEventListener("mousedown", onColPickerClickOutside);
-  apiEndpointStore.clearEndpoint(apiEndpointOwner);
 });
-
-watch(
-  [apiEndpointUrl, () => contentTypeSchema.value?.api_enabled],
-  ([url, enabled]) => {
-    if (!enabled) {
-      apiEndpointStore.clearEndpoint(apiEndpointOwner);
-      return;
-    }
-    apiEndpointStore.setEndpoint(
-      {
-        label: "Collection",
-        url,
-      },
-      apiEndpointOwner,
-    );
-  },
-  { immediate: true },
-);
 
 const bulkDuplicating = ref(false);
 

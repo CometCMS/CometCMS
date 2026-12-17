@@ -226,6 +226,10 @@ final class SiteController extends BaseController
             'can_edit_layouts' => $this->can($user, 'site.layouts', ['resource' => 'site:*']),
             'can_edit_pages' => $this->can($user, 'site.pages', ['resource' => 'site:*']),
             'site_url' => $this->siteUrl(),
+            'maintenance' => !empty($settings['maintenance']),
+            'homepage_content' => !empty($settings['homepage']['entry']) && $homepageEditor !== null
+                && $this->can($user, 'content.read', ['type' => 'content', 'collection' => $settings['homepage']['type'], 'entry' => $this->findAdminEntry($settings['homepage']['type'], $settings['homepage']['entry'])])
+                ? '/content/' . rawurlencode($settings['homepage']['type']) . '/' . rawurlencode($settings['homepage']['entry']) : null,
             'homepage_editor' => $homepageEditor,
             'homepage_preview' => $homepageEditor !== null
                 ? $this->http->url('/admin/site-preview') . '?' . http_build_query(['workspace' => $this->site->workspace()->slug()])
@@ -309,13 +313,16 @@ final class SiteController extends BaseController
 
     public function formSpam(): never
     {
-        $this->requireUser('admin');
-        $this->requirePermission('site.manage', ['resource' => 'site:*']);
+        $this->requireUser();
         $type = $_GET['type'] ?? null;
-        if ($type !== null && (!is_string($type) || !isset($this->site->types()[$type]))) {
+        if (!is_string($type) || empty($this->site->types()[$type]['allow_submissions'])) {
             $this->json(['error' => ['code' => 'not_found', 'message' => 'Content type not found.']], 404);
         }
-        $this->json(['data' => (new FormSpamFolder($this->site))->review((int) ($_GET['page'] ?? 1), $type)]);
+        $context = ['type' => 'content', 'collection' => $type];
+        $user = $this->requirePermission('content.read', $context);
+        $visible = $this->itemFilter($user, 'content.read', $context);
+        $folder = new FormSpamFolder($this->site);
+        $this->json(['data' => $folder->review((int) ($_GET['page'] ?? 1), $type, $visible)]);
     }
 
     public function moderateFormSpam(): never

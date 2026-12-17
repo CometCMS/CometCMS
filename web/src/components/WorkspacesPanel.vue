@@ -228,7 +228,7 @@
 
 <script setup>
 import { ADMIN_API_BASE } from "../basePath.js";
-import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { nextTick, onMounted, ref } from "vue";
 import { Icon } from "@iconify/vue";
 import AvatarUpload from "./AvatarUpload.vue";
 import ConfirmModal from "./ConfirmModal.vue";
@@ -237,8 +237,6 @@ import { api, getActiveWorkspace, setDefaultWorkspace } from "../api/index.js";
 import { useSiteStore } from "../stores/site.js";
 import { useContentTypesStore } from "../stores/contentTypes.js";
 import { useAuthStore } from "../stores/auth.js";
-import { useApiEndpointStore } from "../stores/apiEndpoint.js";
-import { buildAdminApiUrl } from "../composables/apiEndpoint.js";
 import { useToastStore } from "../stores/toast.js";
 import { useI18n } from "../i18n/index.js";
 import { useAutoSlug } from "../composables/useAutoSlug.js";
@@ -250,8 +248,6 @@ const auth = useAuthStore();
 const siteStore = useSiteStore();
 const contentTypesStore = useContentTypesStore();
 const { t } = useI18n();
-const apiEndpointStore = useApiEndpointStore();
-const apiEndpointOwner = "workspaces";
 const workspaceSyncEvent = "cometcms:workspaces-updated";
 
 const loading = ref(true);
@@ -463,14 +459,7 @@ async function doArchive() {
 }
 
 onMounted(() => {
-  apiEndpointStore.setEndpoint(
-    { label: "Workspaces", url: buildAdminApiUrl("/workspaces") },
-    apiEndpointOwner,
-  );
   load();
 });
 
-onBeforeUnmount(() => {
-  apiEndpointStore.clearEndpoint(apiEndpointOwner);
-});
 </script>

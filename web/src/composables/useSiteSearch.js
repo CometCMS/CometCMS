@@ -18,7 +18,6 @@ const GENERAL = [
   ['site.overview.favicon', 'site-favicon-setting', 'mdi:star-four-points-outline', 'icon browser tab'],
   ['site.overview.homepage', 'homepage', 'mdi:home-outline', 'home frontpage landing'],
   ['site.overview.maintenance', 'maintenance', 'mdi:tools', 'pages offline 503 wartungsseite'],
-  ['site.overview.languages', 'languages', 'mdi:translate', 'locales sprache übersetzung translation'],
   ['site.overview.domains', 'domains', 'mdi:web', 'url address adresse host'],
 ]
 const SEO = [
@@ -88,6 +87,7 @@ export function useSiteSearch() {
     if (auth.can('site.manage')) {
       items.push(
         ...GENERAL.map(setting('/website/general', t('website.title'))),
+        setting('/website/languages', t('website.title'))(['site.overview.languages', 'languages', 'mdi:translate', 'locales sprache übersetzung translation']),
         ...SEO.map(setting('/website/seo', t('website.tab.seo'))),
       )
       if (auth.user?.role === 'admin') {

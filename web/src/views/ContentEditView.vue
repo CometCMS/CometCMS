@@ -686,7 +686,6 @@ import { entryForLocale, resolveLocalized } from "../composables/localizedValues
 import { useLanguages } from "../composables/useLanguages.js";
 import { useI18n } from "../i18n/index.js";
 import { useAuthStore } from "../stores/auth.js";
-import { useApiEndpointStore } from "../stores/apiEndpoint.js";
 import {
   contentCollectionEndpoint,
   contentEntryEndpoint,
@@ -776,9 +775,7 @@ function rememberPanel(key, event) {
 }
 const auth = useAuthStore();
 const { canContent } = usePermissions();
-const apiEndpointStore = useApiEndpointStore();
 const collection = route.params.collection;
-const apiEndpointOwner = "content-edit";
 const entryId = computed(() => route.params.id || "");
 const isNew = computed(() => !entryId.value);
 const backLink = computed(() => `/content/${collection}`);
@@ -1298,26 +1295,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", closeLocaleMenu);
   document.removeEventListener("keydown", onLocaleMenuKeydown);
-  apiEndpointStore.clearEndpoint(apiEndpointOwner);
 });
-
-watch(
-  [apiEndpointUrl, () => contentTypeSchema.value?.api_enabled],
-  ([url, enabled]) => {
-    if (!enabled) {
-      apiEndpointStore.clearEndpoint(apiEndpointOwner);
-      return;
-    }
-    apiEndpointStore.setEndpoint(
-      {
-        label: isNew.value ? "Collection" : "Entry",
-        url,
-      },
-      apiEndpointOwner,
-    );
-  },
-  { immediate: true },
-);
 
 function saveDraft() {
   if (entryForm.value?.reportValidity()) handleSave();

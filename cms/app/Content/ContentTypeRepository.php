@@ -156,6 +156,7 @@ final class ContentTypeRepository
         if ($this->isDisabled($name)) throw new ValidationException(['name' => 'Enable the extension before editing this content type.']);
         $previous = $this->exists($name) ? $this->find($name) : null;
         if ($previous !== null && isset($schema['revision']) && $schema['revision'] !== $previous['revision']) throw new \CometCMS\Core\ConflictException();
+        $schema['singular_label'] ??= $previous['singular_label'] ?? '';
         $schema['allow_submissions'] ??= $previous['allow_submissions'] ?? false;
         if (!empty($schema['api_enabled']) && !$schema['allow_submissions']) {
             $schema['visibility'] = 'public';
@@ -254,6 +255,7 @@ final class ContentTypeRepository
         $normalized = [
             'name' => $name,
             'label' => (string) ($schema['label'] ?? ucfirst(str_replace(['-', '_'], ' ', $name))),
+            'singular_label' => is_string($schema['singular_label'] ?? null) ? trim($schema['singular_label']) : '',
             'icon' => $this->normalizeIcon($schema['icon'] ?? 'mdi:file-document-outline'),
             'api_enabled' => (bool) ($schema['api_enabled'] ?? false),
             'visibility' => ($schema['visibility'] ?? (!empty($schema['allow_submissions']) ? 'private' : 'public')) === 'private' ? 'private' : 'public',

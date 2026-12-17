@@ -107,7 +107,7 @@ import { useAuthStore } from "../stores/auth.js";
 import { useI18n } from "../i18n/index.js";
 import { useDialogFocus } from "../composables/useDialogFocus.js";
 import { useSiteSearch } from "../composables/useSiteSearch.js";
-import { collectionLabel } from "../composables/collectionLabel.js";
+import { collectionLabel, newEntryLabel } from "../composables/collectionLabel.js";
 import { contentTypeIcon, useNavigation } from "../composables/useNavigation.js";
 
 const props = defineProps({
@@ -135,7 +135,7 @@ function close() {
 
 useDialogFocus({ open: openRef, container: dialogRef, close });
 
-const MAX_ENTRY_TYPES = 8;
+const SEARCH_BATCH_SIZE = 4;
 const ENTRIES_PER_TYPE = 4;
 
 function normalize(value) {
@@ -178,7 +178,7 @@ const createItems = computed(() => {
     .filter((type) => auth.can("content.create", `content:${type.name}:*`))
     .map((type) => ({
       id: `new:${type.name}`,
-      label: t("app.search.newEntry", { type: collectionLabel(type, t) }),
+      label: newEntryLabel(type, t),
       icon: "mdi:plus",
       to: `/content/${type.name}/new`,
       keywords: t("app.search.createKeywords"),
@@ -266,11 +266,15 @@ watch(query, (value) => {
 });
 
 async function searchEntries(needle, generation) {
-  const types = contentTypes.value.slice(0, MAX_ENTRY_TYPES);
-  const responses = await Promise.allSettled(
-    types.map((type) => api.content.list(type.name, { q: needle, limit: ENTRIES_PER_TYPE, offset: 0 })),
-  );
-  if (generation !== searchGeneration) return;
+  const types = contentTypes.value;
+  const responses = [];
+  for (let i = 0; i < types.length; i += SEARCH_BATCH_SIZE) {
+    const batch = types.slice(i, i + SEARCH_BATCH_SIZE);
+    responses.push(...await Promise.allSettled(
+      batch.map((type) => api.content.list(type.name, { q: needle, limit: ENTRIES_PER_TYPE, offset: 0 })),
+    ));
+    if (generation !== searchGeneration) return;
+  }
   entryResults.value = responses.flatMap((response, i) => {
     if (response.status !== "fulfilled") return [];
     const type = types[i];

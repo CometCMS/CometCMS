@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="editor-sticky-header flex items-center gap-3">
+    <div class="editor-sticky-header flex flex-wrap items-center gap-3">
       <router-link
         to="/content-types"
         class="icon-btn"
@@ -18,16 +18,16 @@
         }}
       </h1>
       </div>
-      <div class="ml-auto flex items-center gap-3">
+      <div class="ml-auto flex items-center justify-end gap-3 max-sm:w-full">
         <!-- Field labels, options and website texts all follow this one switcher -->
-        <LanguageTabs compact />
+        <LanguageTabs v-if="['fields', 'builder', 'forms', 'seo'].includes(activeTab)" compact />
         <button
           type="submit"
           :disabled="saving"
           class="btn-primary relative"
           form="type-form"
         >
-          {{ saving ? t("common.saving") : t("contentTypeEdit.saveType") }}
+          {{ saving ? t("common.saving") : t(isNew ? "contentTypeEdit.create" : "contentTypeEdit.saveType") }}
           <span
             v-if="isDirty && !saving"
             class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-white"
@@ -79,6 +79,11 @@
             </div>
 
             <div>
+              <label for="content-type-singular" class="form-label">{{ t("contentTypeEdit.singular") }}</label>
+              <input id="content-type-singular" v-model="form.singular_label" type="text" class="form-input w-full rounded-lg border-slate-300 text-sm" :placeholder="t('contentTypeEdit.singularHint')" />
+            </div>
+
+            <div>
               <label for="content-type-name" class="form-label">{{
                 t("contentTypeEdit.apiName")
               }}</label>
@@ -105,63 +110,37 @@
               }}</label>
               <IconPickerGrid v-model="form.icon" :placeholder="defaultIcon" />
             </div>
-
-            <div v-if="websiteStatus" id="frontend-page-setting" class="col-span-1 scroll-mt-24">
-              <label for="content-type-frontend" class="form-label">{{ t("site.typeCard.title") }}</label>
-              <label class="flex items-center gap-3 text-sm text-slate-700">
-                <ToggleSwitch
-                  id="content-type-frontend"
-                  v-model="frontendPagesEnabled"
-                  :disabled="!websiteStatus.can_manage || !websiteRoute"
-                  :aria-label="t('site.pages.showInFrontend')"
-                  aria-describedby="content-type-frontend-help"
-                />
-                {{ t("site.pages.showInFrontend") }}
-              </label>
-              <p id="content-type-frontend-help" class="mt-1 text-xs text-slate-500">
-                {{ t("site.pages.frontendHint") }}
-              </p>
-            </div>
-            <div class="col-span-1">
-              <label for="content-type-api" class="form-label">{{ t("contentTypeEdit.apiAccess") }}</label>
-              <label class="flex items-center gap-3 text-sm text-slate-700">
-                <ToggleSwitch id="content-type-api" v-model="form.api_enabled" aria-describedby="content-type-api-help" />
-                {{ t("contentTypeEdit.exposeApi") }}
-              </label>
-              <p id="content-type-api-help" class="mt-1 text-xs text-slate-500">{{ t("contentTypeEdit.apiHint") }}</p>
-            </div>
-
-            <div class="col-span-1">
-              <label for="content-type-submissions" class="form-label">{{ t("site.forms.title") }}</label>
-              <label class="flex items-center gap-3 text-sm text-slate-700">
-                <ToggleSwitch id="content-type-submissions" v-model="form.allow_submissions"  aria-describedby="content-type-submissions-help" />
-                {{ t("contentTypeEdit.allowSubmissions") }}
-              </label>
-              <p v-if="submissionError" class="mt-1 text-xs text-red-600" role="alert">{{ submissionError }}</p>
-              <p id="content-type-submissions-help" class="mt-1 text-xs text-slate-500">{{ t("contentTypeEdit.submissionsHint") }}</p>
-            </div>
-
-            <div class="col-span-1">
-              <label for="content-type-hierarchical" class="form-label">{{ t("contentTypeEdit.hierarchy") }}</label>
-              <label class="flex items-center gap-3 text-sm text-slate-700">
-                <ToggleSwitch id="content-type-hierarchical" v-model="form.hierarchical" aria-describedby="content-type-hierarchical-help" />
-                {{ t("contentTypeEdit.hierarchical") }}
-              </label>
-              <p id="content-type-hierarchical-help" class="mt-1 text-xs text-slate-500">{{ t("contentTypeEdit.hierarchicalHint") }}</p>
-            </div>
           </div>
         </div>
-
-        <TypeSubmissionSettings
-          v-if="form.allow_submissions"
-          v-model="form.submission_settings"
-          :mail-configured="mailConfigured"
-          :name="isNew ? '' : form.name"
-          :fields="customFields"
-        />
       </div>
 
       <div v-show="activeTab === 'builder'" data-settings-tab="builder" role="tabpanel" :aria-label="t('contentTypeEdit.tab.builder')" class="space-y-6">
+        <div class="card grid gap-5 p-6 md:grid-cols-2">
+          <div v-if="websiteStatus" id="frontend-page-setting" class="col-span-1 scroll-mt-24">
+            <label for="content-type-frontend" class="form-label">{{ t("site.typeCard.title") }}</label>
+            <label class="flex items-center gap-3 text-sm text-slate-700">
+              <ToggleSwitch
+                id="content-type-frontend"
+                v-model="frontendPagesEnabled"
+                :disabled="!websiteStatus.can_manage || !websiteRoute"
+                :aria-label="t('site.pages.showInFrontend')"
+                aria-describedby="content-type-frontend-help"
+              />
+              {{ t("site.pages.showInFrontend") }}
+            </label>
+            <p id="content-type-frontend-help" class="mt-1 text-xs text-slate-500">
+              {{ t("site.pages.frontendHint") }}
+            </p>
+          </div>
+          <div class="col-span-1">
+            <label for="content-type-hierarchical" class="form-label">{{ t("contentTypeEdit.hierarchy") }}</label>
+            <label class="flex items-center gap-3 text-sm text-slate-700">
+              <ToggleSwitch id="content-type-hierarchical" v-model="form.hierarchical" aria-describedby="content-type-hierarchical-help" />
+              {{ t("contentTypeEdit.hierarchical") }}
+            </label>
+            <p id="content-type-hierarchical-help" class="mt-1 text-xs text-slate-500">{{ t("contentTypeEdit.hierarchicalHint") }}</p>
+          </div>
+        </div>
         <TypeWebsiteCard
           section="builder"
           v-model="websiteRoute"
@@ -212,6 +191,39 @@
             </li>
           </ul>
         </details>
+      </div>
+
+      <div v-show="activeTab === 'forms'" data-settings-tab="forms" role="tabpanel" :aria-label="t('site.forms.title')" class="space-y-6">
+        <div class="card space-y-4 p-6">
+          <div class="col-span-1">
+            <label for="content-type-submissions" class="form-label">{{ t("site.forms.title") }}</label>
+            <label class="flex items-center gap-3 text-sm text-slate-700">
+              <ToggleSwitch id="content-type-submissions" v-model="form.allow_submissions" aria-describedby="content-type-submissions-help" />
+              {{ t("contentTypeEdit.allowSubmissions") }}
+            </label>
+            <p v-if="submissionError" class="mt-1 text-xs text-red-600" role="alert">{{ submissionError }}</p>
+            <p id="content-type-submissions-help" class="mt-1 text-xs text-slate-500">{{ t("contentTypeEdit.submissionsHint") }}</p>
+          </div>
+        </div>
+        <TypeSubmissionSettings
+          v-if="form.allow_submissions"
+          v-model="form.submission_settings"
+          @edit-fields="activeTab = 'fields'"
+          :mail-configured="mailConfigured"
+          :name="isNew ? '' : form.name"
+          :fields="customFields"
+        />
+      </div>
+
+      <div v-show="activeTab === 'api'" data-settings-tab="api" role="tabpanel" aria-label="API" class="card p-6">
+        <div class="col-span-1">
+          <label for="content-type-api" class="form-label">{{ t("contentTypeEdit.apiAccess") }}</label>
+          <label class="flex items-center gap-3 text-sm text-slate-700">
+            <ToggleSwitch id="content-type-api" v-model="form.api_enabled" aria-describedby="content-type-api-help" />
+            {{ t("contentTypeEdit.exposeApi") }}
+          </label>
+          <p id="content-type-api-help" class="mt-1 text-xs text-slate-500">{{ t("contentTypeEdit.apiHint") }}</p>
+        </div>
       </div>
 
       <div v-show="activeTab === 'seo'" data-settings-tab="seo" role="tabpanel" :aria-label="t('contentTypeEdit.tab.seo')">
@@ -303,7 +315,6 @@ import {
   ref,
   computed,
   onMounted,
-  onBeforeUnmount,
   watch,
   nextTick,
 } from "vue";
@@ -319,11 +330,9 @@ import { supportsConfiguredDefault } from "../composables/fieldDefaults.js";
 import { useToastStore } from "../stores/toast.js";
 import { useContentTypesStore } from "../stores/contentTypes.js";
 import { useAuthStore } from "../stores/auth.js";
-import { useApiEndpointStore } from "../stores/apiEndpoint.js";
 import { useSiteStore } from "../stores/site.js";
 import TypeSubmissionSettings from "../components/site/TypeSubmissionSettings.vue";
 import TypeWebsiteCard from "../components/site/TypeWebsiteCard.vue";
-import { contentTypeEndpoint } from "../composables/apiEndpoint.js";
 import { useI18n } from "../i18n/index.js";
 import TabNavigation from "../components/TabNavigation.vue";
 import LanguageTabs from "../components/LanguageTabs.vue";
@@ -336,10 +345,8 @@ const router = useRouter();
 const toast = useToastStore();
 const typesStore = useContentTypesStore();
 const auth = useAuthStore();
-const apiEndpointStore = useApiEndpointStore();
 const { t } = useI18n();
 provideLanguageSwitcher();
-const apiEndpointOwner = "content-type-edit";
 
 const isNew = computed(() => !route.params.name);
 const backToBuilder = computed(() => {
@@ -349,15 +356,17 @@ const backToBuilder = computed(() => {
 const activeTab = ref("base");
 const tabs = computed(() => [
   { value: "base", label: t("contentTypeEdit.tab.base"), icon: "mdi:cog-outline" },
+  { value: "fields", label: t("contentTypeEdit.tab.fields"), icon: "mdi:format-list-bulleted" },
   { value: "builder", label: t("contentTypeEdit.tab.builder"), icon: "lucide:panels-top-left" },
+  { value: "forms", label: t("site.forms.title"), icon: "mdi:form-select" },
   { value: "seo", label: t("contentTypeEdit.tab.seo"), icon: "mdi:magnify" },
-  { value: "fields", label: t("contentTypeEdit.tab.fields"), icon: "mdi:form-select" },
+  { value: "api", label: "API", icon: "mdi:api" },
 ]);
 
 // Keep existing links to website and submission settings working with tabs.
 watch(() => route.hash, (hash) => {
   if (hash === "#website") activeTab.value = "builder";
-  else if (hash === "#submissions") activeTab.value = "base";
+  else if (hash === "#submissions") activeTab.value = "forms";
 }, { immediate: true });
 
 async function revealInvalidField(event) {
@@ -374,6 +383,7 @@ const defaultIcon = "mdi:file-document-outline";
 const form = ref({
   name: "",
   label: "",
+  singular_label: "",
   icon: defaultIcon,
   visibility: "public",
   api_enabled: false,
@@ -461,29 +471,6 @@ watch(
   { deep: true },
 );
 
-watch(
-  () => form.value.api_enabled ? route.params.name : "",
-  (name) => {
-    if (!name) {
-      apiEndpointStore.clearEndpoint(apiEndpointOwner);
-      return;
-    }
-
-    apiEndpointStore.setEndpoint(
-      {
-        label: "Content type",
-        url: contentTypeEndpoint(name),
-      },
-      apiEndpointOwner,
-    );
-  },
-  { immediate: true },
-);
-
-onBeforeUnmount(() => {
-  apiEndpointStore.clearEndpoint(apiEndpointOwner);
-});
-
 // Website settings of this type. Users who manage the website edit them here;
 // they are saved together with the content type.
 const site = useSiteStore();
@@ -534,10 +521,6 @@ async function loadWebsite() {
     // The card is optional; the editor works without it.
   }
 
-  if (route.hash === "#website") {
-    await nextTick();
-    (document.getElementById("website") ?? document.getElementById("frontend-page-setting"))?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
 }
 
 /** Save this type's website settings; returns false when they were rejected. */
@@ -628,7 +611,6 @@ onMounted(async () => {
 
   await Promise.all([loadWebsite(), loadAreaUsage()]);
   await nextTick();
-  if (route.hash === "#submissions") document.getElementById("submissions")?.scrollIntoView({ behavior: "smooth", block: "start" });
   markClean();
   _formLoaded = true;
 });
@@ -700,11 +682,12 @@ async function handleSave() {
 
     markClean();
     typesStore.invalidate();
+    typesStore.fetch();
     auth.refresh().catch(() => {});
   } catch (err) {
     const error = err.fields?.allow_submissions;
     submissionError.value = Array.isArray(error) ? error[0] : error ?? "";
-    if (submissionError.value) activeTab.value = "base";
+    if (submissionError.value) activeTab.value = "forms";
     failSave(submissionError.value || err.message);
   } finally {
     saving.value = false;
@@ -736,7 +719,8 @@ function validateCustomFields(fields) {
       continue;
     }
 
-    if (reserved.has(key)) {
+    // Starter types already have a body field. Saving their settings must preserve it.
+    if (reserved.has(key) && !(key === "body" && form.value.fields?.body && (field._originalKey ?? key) === key)) {
       fieldErrors[index] = t("contentTypeEdit.fieldKeyReserved");
       continue;
     }
@@ -885,6 +869,7 @@ async function handleDelete() {
     await api.contentTypes.delete(route.params.name);
     toast.success(t("contentTypeEdit.deleted"));
     typesStore.invalidate();
+    typesStore.fetch();
     auth.refresh().catch(() => {});
     bypassLeaveGuard();
     router.push("/content-types");

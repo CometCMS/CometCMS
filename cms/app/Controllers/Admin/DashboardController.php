@@ -75,17 +75,36 @@ final class DashboardController extends BaseController
 
     public function dashboard(): never
     {
-        $this->requirePermission('dashboard.read', ['resource' => 'dashboard:*']);
-        $collections = $this->content->collections();
-        $count = 0;
-
-        foreach ($collections as $collection) {
-            $count += count($this->content->all($collection));
+        $user = $this->requirePermission('dashboard.read', ['resource' => 'dashboard:*']);
+        $count = $drafts = $collections = 0;
+        $recent = [];
+        foreach ($this->content->collections() as $collection) {
+            $context = ['type' => 'content', 'collection' => $collection];
+            if (!$this->can($user, 'content.read', $context)) continue;
+            $collections++;
+            $visible = $this->itemFilter($user, 'content.read', $context);
+            foreach ($this->content->all($collection) as $entry) {
+                if ($visible && !$visible(['entry' => $entry])) continue;
+                $count++;
+                if ($entry['status'] === 'draft') $drafts++;
+                $recent[] = [
+                    'collection' => $collection,
+                    'id' => $entry['uid'] ?? $entry['id'],
+                    'title' => $entry['title'] ?? $entry['slug'] ?? $entry['id'],
+                    'status' => $entry['status'],
+                    'updated_at' => $entry['updated_at'] ?? $entry['created_at'] ?? '',
+                ];
+            }
+            // Keep at most five candidates between collections.
+            usort($recent, static fn(array $a, array $b): int => strcmp($b['updated_at'], $a['updated_at']));
+            $recent = array_slice($recent, 0, 5);
         }
 
         $this->json(['data' => [
-            'collections' => count($collections),
+            'collections' => $collections,
             'entries' => $count,
+            'drafts' => $drafts,
+            'recent' => $recent,
             'content_types' => count($this->types->all()),
         ]]);
     }

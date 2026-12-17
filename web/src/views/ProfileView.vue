@@ -115,24 +115,6 @@
               </option>
             </select>
           </div>
-          <div
-            v-if="canManageApiTokens"
-            class="flex items-start justify-between gap-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3"
-          >
-            <div>
-              <label class="text-sm font-medium text-slate-700">{{
-                t("profile.apiFooter")
-              }}</label>
-              <p class="mt-1 text-xs text-slate-500">
-                {{ t("profile.apiFooterDescription") }}
-              </p>
-            </div>
-            <ToggleSwitch
-              v-model="profileForm.show_api_footer"
-              class="mt-0.5"
-              :aria-label="t('profile.apiFooter')"
-            />
-          </div>
           <div v-if="profileError" class="text-sm text-red-600">
             {{ profileError }}
           </div>
@@ -208,15 +190,13 @@
 <script setup>
 import PageHeader from "../components/PageHeader.vue";
 import { ADMIN_API_BASE } from "../basePath.js";
-import { computed, ref, onMounted, onBeforeUnmount } from "vue";
+import { ref, onMounted } from "vue";
 import AvatarUpload from "../components/AvatarUpload.vue";
 import ConfirmModal from "../components/ConfirmModal.vue";
-import ToggleSwitch from "../components/ToggleSwitch.vue";
 import { api } from "../api/index.js";
 import { useAuthStore } from "../stores/auth.js";
 import { useToastStore } from "../stores/toast.js";
 import { useHashTarget } from "../composables/useHashTarget.js";
-import { useApiEndpointStore } from "../stores/apiEndpoint.js";
 import SegmentedControl from "../components/site/SegmentedControl.vue";
 import { applyTheme, DEFAULT_MODE, DEFAULT_THEME, MODES, THEMES } from "../theme.js";
 
@@ -235,20 +215,11 @@ const themeColors = {
   cyan: "bg-cyan-500",
 };
 import { DEFAULT_ADMIN_LOCALE, setLocale, useI18n } from "../i18n/index.js";
-import { userAdminEndpoint } from "../composables/apiEndpoint.js";
 
 const auth = useAuthStore();
 const toast = useToastStore();
-const apiEndpointStore = useApiEndpointStore();
 const { languageOptions, t } = useI18n();
 useHashTarget();
-const apiEndpointOwner = "profile";
-const canManageApiTokens = computed(
-  () =>
-    auth.can("tokens.read") ||
-    auth.can("tokens.create") ||
-    auth.can("tokens.revoke"),
-);
 
 const avatarVersion = ref(Date.now());
 const showDeleteAvatarModal = ref(false);
@@ -259,7 +230,6 @@ const profileForm = ref({
   theme: DEFAULT_THEME,
   color_mode: DEFAULT_MODE,
   language: DEFAULT_ADMIN_LOCALE,
-  show_api_footer: true,
 });
 const profileError = ref("");
 const profileSaving = ref(false);
@@ -274,22 +244,6 @@ onMounted(() => {
   profileForm.value.theme = auth.user?.theme ?? DEFAULT_THEME;
   profileForm.value.color_mode = auth.user?.color_mode ?? DEFAULT_MODE;
   profileForm.value.language = auth.user?.language ?? DEFAULT_ADMIN_LOCALE;
-  profileForm.value.show_api_footer = auth.user?.show_api_footer ?? true;
-
-  if (auth.user?.id) {
-    apiEndpointStore.setEndpoint(
-      {
-        label: "Profile",
-        authLabel: "AUTH",
-        url: userAdminEndpoint(auth.user.id),
-      },
-      apiEndpointOwner,
-    );
-  }
-});
-
-onBeforeUnmount(() => {
-  apiEndpointStore.clearEndpoint(apiEndpointOwner);
 });
 
 async function handleAvatarUpload(file) {
@@ -326,7 +280,6 @@ async function handleSaveProfile() {
       theme: profileForm.value.theme,
       color_mode: profileForm.value.color_mode,
       language: profileForm.value.language,
-      show_api_footer: profileForm.value.show_api_footer,
     });
     if (auth.user) {
       auth.user.display_name = res.data.display_name;
@@ -334,7 +287,6 @@ async function handleSaveProfile() {
       auth.user.theme = res.data.theme;
       auth.user.color_mode = res.data.color_mode;
       auth.user.language = res.data.language;
-      auth.user.show_api_footer = res.data.show_api_footer;
       applyTheme(res.data.theme, res.data.color_mode);
       setLocale(res.data.language);
     }

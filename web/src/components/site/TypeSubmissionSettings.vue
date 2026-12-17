@@ -2,8 +2,8 @@
   <section id="submissions" class="scroll-mt-24 space-y-6">
     <div class="card space-y-4 p-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="card-title">{{ t("site.forms.title") }}</h2>
-        <router-link v-if="name" :to="`/content/${name}`" class="text-sm text-theme-600 hover:underline">{{ t("site.forms.viewSubmissions") }}</router-link>
+        <h2 class="card-title">{{ t("site.forms.submissionSettings") }}</h2>
+        <router-link v-if="name && auth.can('content.read', `content:${name}:*`)" :to="`/content/${name}`" class="text-sm text-theme-600 hover:underline">{{ t("site.forms.viewSubmissions") }}</router-link>
       </div>
       <div>
         <label class="form-label" for="submission-status">{{ t("site.forms.status") }}</label>
@@ -14,6 +14,9 @@
         <p class="mt-1 text-xs text-slate-500">{{ t("site.forms.statusHint") }}</p>
       </div>
       <p class="text-xs text-slate-500">{{ t("contentTypeEdit.submissionFieldsHint") }}</p>
+      <button type="button" class="text-sm text-theme-600 hover:underline" @click="emit('edit-fields')">
+        {{ t("site.forms.editFields") }}
+      </button>
       <p v-if="!fillable.length" class="text-xs text-amber-700">{{ t("site.forms.noFields") }}</p>
       <p v-if="unsupported.length" class="text-xs text-amber-700">{{ t("site.forms.unsupported", { fields: unsupported.join(", ") }) }}</p>
     </div>
@@ -131,7 +134,7 @@ const props = defineProps({
   name: { type: String, default: "" },
   fields: { type: Array, default: () => [] },
 });
-const emit = defineEmits(["update:modelValue"]);
+const emit = defineEmits(["update:modelValue", "edit-fields"]);
 const { t } = useI18n();
 const auth = useAuthStore();
 const settings = computed(() => ({ status: "draft", captcha: "none", ...props.modelValue }));

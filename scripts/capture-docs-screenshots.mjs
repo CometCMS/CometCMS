@@ -179,7 +179,7 @@ try {
   await capture('view-dashboard');
   await visit('content-types', 'table tbody tr');
   await capture('view-content-types');
-  await visit('content-types/events/edit', '#content-type-submissions');
+  await visit('content-types/events/edit', '#content-type-label');
   await capture('edit-content-type');
   await visit('content/pages', 'h1');
   await capture('view-content-entries');
