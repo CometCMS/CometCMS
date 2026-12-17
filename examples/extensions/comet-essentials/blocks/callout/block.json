@@ -1,6 +1,7 @@
 {
   "title": "Callout",
   "description": "An announcement with an optional link.",
+  "category": "Essentials",
   "props": {
     "title": {
       "type": "string",

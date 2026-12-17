@@ -37,7 +37,7 @@ test('menu variations install alongside essentials and expose persistent menu se
     $installed = comet_menu_variations_install($site);
     assert_same('CometCMS - Menu Variations', $installed['title']);
     assert_same([], $installed['scripts']);
-    assert_same(6, count($installed['blocks']));
+    assert_same(7, count($installed['blocks']));
     foreach ($installed['blocks'] as $name) {
         $kind = 'block:' . $name;
         $spec = LayoutSchema::spec(blocks: $site->blocks())['kinds'][$kind]['props']['navigation'];
@@ -67,7 +67,7 @@ test('menu variations preserve localized trees, links, icons and active states i
         $context->locale = 'de';
         $context->annotate = $annotate;
         $html = (new NodeRenderer($context))->render($nodes, ['path' => '/de']);
-        assert_same(6, substr_count($html, '<nav '));
+        assert_same(7, substr_count($html, '<nav '));
         assert_true(str_contains($html, 'DE home'));
         assert_true(str_contains($html, 'DE grandchild'));
         assert_true(str_contains($html, 'href="/de" aria-current="page"'));
@@ -77,7 +77,7 @@ test('menu variations preserve localized trees, links, icons and active states i
         assert_true(str_contains($html, '&lt;img src=x onerror=alert(1)&gt;'));
         assert_false(str_contains($html, '<img src=x'));
         preg_match_all('/<details[^>]* name="([^"]+)"/', $html, $names);
-        assert_same(12, count(array_unique($names[1]))); // Each navigation and its nested level has its own group.
+        assert_same(14, count(array_unique($names[1]))); // Each navigation and its nested level has its own group.
     }
 });
 

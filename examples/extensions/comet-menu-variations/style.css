@@ -23,7 +23,7 @@
   transition: color .2s, background-color .2s, border-color .2s, box-shadow .2s, opacity .2s, translate .2s, padding .2s;
 }
 .cometcms-mv .c-menu :is(a, summary):focus-visible { outline: 2px solid var(--mv-tint); outline-offset: -3px; }
-.cometcms-mv--caps .c-menu-list > li > :is(.c-menu-label, .c-menu-disclosure > summary.c-menu-label) { text-transform: uppercase; letter-spacing: .07em; }
+:is(.cometcms-mv--caps .c-menu-list > li > .c-menu-label, .cometcms-mv--caps .c-menu-list > li > .c-menu-disclosure > summary.c-menu-label) { text-transform: uppercase; letter-spacing: .07em; }
 /* A parent whose submenu holds the current page is marked too. */
 .cometcms-mv .c-menu-list > li:has(.c-submenu a[aria-current="page"]) > .c-menu-label { color: var(--mv-tint); }
 
@@ -282,6 +282,70 @@
 .cometcms-mv--inline.cometcms-mv--hover-fade .c-menu-list:has(a:hover) a:not(:hover) { opacity: .45; }
 .cometcms-mv--inline.cometcms-mv--hover-fade .c-menu a:hover { color: inherit; }
 .cometcms-mv--inline.cometcms-mv--hover-fade .c-menu a[aria-current="page"] { text-decoration-color: var(--mv-tint); }
+
+/* ---------- Mega menu: a bar whose items open a wide panel of link columns. ---------- */
+.cometcms-mv--mega { --mv-py: .55em; --mv-px: .9em; --mv-gap: .25rem; --mv-space: 1.5rem; }
+.cometcms-mv--mega.cometcms-mv--density-compact { --mv-py: .4em; --mv-px: .7em; --mv-gap: .1rem; --mv-space: 1rem; }
+.cometcms-mv--mega.cometcms-mv--density-spacious { --mv-py: .75em; --mv-px: 1.15em; --mv-gap: .5rem; --mv-space: 2.25rem; }
+.cometcms-mv--mega .c-menu-list > li { border-radius: min(var(--mv-radius), 2rem); }
+/* Second-level items head the links below them. */
+:is(.cometcms-mv--mega .c-menu-list > li > .c-menu-disclosure > .c-submenu > li > .c-menu-label, .cometcms-mv--mega .c-menu-list > li > .c-menu-disclosure > .c-submenu > li > .c-menu-disclosure > summary.c-menu-label) { font-weight: 600; }
+.cometcms-mv--mega .c-submenu { border-inline-start: 0; border-left: 0; }
+.cometcms-mv--mega .c-submenu .c-submenu { margin: 0; padding: 0; }
+.cometcms-mv--mega .c-submenu .c-submenu .c-submenu { padding-inline-start: 1em; }
+.cometcms-mv--mega .c-submenu .c-menu-label { border-radius: min(var(--mv-radius), .6rem); }
+.cometcms-mv--mega .c-submenu .c-menu-label:has(> a:hover) { background: color-mix(in srgb, currentColor 7%, transparent); }
+:is(.cometcms-mv--mega.cometcms-mv--dividers .c-menu-list > li > .c-menu-disclosure > .c-submenu > .c-has-children > .c-menu-label, .cometcms-mv--mega.cometcms-mv--dividers .c-menu-list > li > .c-menu-disclosure > .c-submenu > .c-has-children > .c-menu-disclosure > summary.c-menu-label) {
+  border-bottom: 1px solid var(--mv-line); border-end-start-radius: 0; border-end-end-radius: 0; margin-bottom: .35em;
+}
+.cometcms-mv--mega.cometcms-mv--style-soft .c-menu-list > li:has(> .c-menu-label > a:hover, > .c-menu-disclosure > summary:hover, > .c-menu-disclosure[open]) { background: color-mix(in srgb, var(--mv-tint) 10%, transparent); }
+:is(.cometcms-mv--mega.cometcms-mv--style-underline .c-menu-list > li > .c-menu-label, .cometcms-mv--mega.cometcms-mv--style-underline .c-menu-list > li > .c-menu-disclosure > summary.c-menu-label) > :is(a, span:not(.c-menu-chevron)) {
+  text-decoration: underline 2px transparent; text-underline-offset: .4em;
+}
+:is(.cometcms-mv--mega.cometcms-mv--style-underline .c-menu-list > li:has(> .c-menu-label > a:is(:hover, [aria-current="page"]), > .c-menu-disclosure > summary.c-menu-label:hover, > .c-menu-disclosure[open]) > .c-menu-label, .cometcms-mv--mega.cometcms-mv--style-underline .c-menu-list > li:has(> .c-menu-label > a:is(:hover, [aria-current="page"]), > .c-menu-disclosure > summary.c-menu-label:hover, > .c-menu-disclosure[open]) > .c-menu-disclosure > summary.c-menu-label) > :is(a, span:not(.c-menu-chevron)) {
+  text-decoration-color: var(--mv-tint);
+}
+/* An open panel lists every level at once, so the nested toggles go. Without ::details-content they stay.
+   Hidden summaries leave the tab order; a heading without a link keeps its visible text. */
+@supports selector(details::details-content) {
+  .cometcms-mv--mega .c-submenu .c-menu-disclosure::details-content { content-visibility: visible; }
+  .cometcms-mv--mega .c-submenu .c-menu-disclosure > summary:not(.c-menu-label), .cometcms-mv--mega .c-submenu .c-menu-chevron { display: none; }
+  .cometcms-mv--mega .c-submenu .c-menu-disclosure > summary.c-menu-label { visibility: hidden; pointer-events: none; }
+  .cometcms-mv--mega .c-submenu .c-menu-disclosure > summary.c-menu-label > span:not(.c-menu-chevron) { visibility: visible; }
+  .cometcms-mv--mega .c-submenu .c-has-children > .c-menu-label { padding-inline-end: 0; padding-right: 0; }
+  /* A hidden summary paints no border, so its text draws the line. */
+  .cometcms-mv--mega.cometcms-mv--dividers .c-menu-list > li > .c-menu-disclosure > .c-submenu > li > .c-menu-disclosure > summary.c-menu-label { border-bottom: 0; }
+  .cometcms-mv--mega.cometcms-mv--dividers .c-menu-list > li > .c-menu-disclosure > .c-submenu > li > .c-menu-disclosure > summary.c-menu-label > span:not(.c-menu-chevron) { border-bottom: 1px solid var(--mv-line); border-radius: 0; }
+}
+@media (min-width: 768px) {
+  .cometcms-mv--mega .c-menu-list { flex-direction: row; flex-wrap: wrap; }
+  .cometcms-mv--mega.cometcms-mv--align-center .c-menu-list { justify-content: center; }
+  .cometcms-mv--mega.cometcms-mv--align-end .c-menu-list { justify-content: flex-end; }
+  :is(.cometcms-mv--mega .c-menu-list > li > .c-menu-label, .cometcms-mv--mega .c-menu-list > li > .c-menu-disclosure > summary.c-menu-label) > :is(a, span) { overflow-wrap: break-word; }
+  /* Items are not positioned, so the panel spans the menu, or else the section around it. */
+  .cometcms-mv--mega .c-menu-list > li { position: static; display: flex; }
+  .cometcms-mv--mega.cometcms-mv--panel-section > .c-menu { position: static; }
+  .cometcms-mv--mega .c-menu-list > .c-has-children > .c-menu-label { padding-inline-end: 0; padding-right: 0; }
+  .cometcms-mv--mega .c-menu-list > li > .c-menu-disclosure > summary:not(.c-menu-label) { position: static; width: 2em; height: 100%; border-radius: min(var(--mv-radius), .6rem); }
+  .cometcms-mv--mega .c-menu-list > li > .c-menu-disclosure > .c-submenu {
+    position: absolute; z-index: 50; top: calc(100% + .5rem); left: 0; right: 0; margin: 0;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--mv-space); align-items: start;
+    max-height: min(75vh, 44rem); overflow: auto; padding: var(--mv-space);
+    background: var(--mv-surface, var(--c-background, #fff)); color: var(--c-text);
+    border: 1px solid var(--mv-line); border-radius: min(var(--mv-radius), 1.5rem); box-shadow: 0 18px 40px -16px rgb(0 0 0 / .3);
+  }
+  .cometcms-mv--mega.cometcms-mv--columns-two .c-menu-list > li > .c-menu-disclosure > .c-submenu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cometcms-mv--mega.cometcms-mv--columns-three .c-menu-list > li > .c-menu-disclosure > .c-submenu { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cometcms-mv--mega.cometcms-mv--columns-four .c-menu-list > li > .c-menu-disclosure > .c-submenu { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cometcms-mv--mega.cometcms-mv--panel-section .c-menu-list > li > .c-menu-disclosure > .c-submenu {
+    top: 100%; border-width: 1px 0; border-radius: 0; padding-inline: max(var(--gutter, 1.5rem), (100% - var(--container, 72rem)) / 2);
+  }
+  /* A panel color of its own takes black or white text, and links keep it on hover. */
+  .cometcms-mv--mega.cometcms-mv--surface .c-menu-list > li > .c-menu-disclosure > .c-submenu {
+    --c-menu-hover: currentColor; color: oklch(from var(--mv-surface) clamp(0, (0.7 - l) * 1000, 1) 0 0);
+  }
+  .cometcms-mv--mega.cometcms-mv--surface .c-submenu :is(a, summary):focus-visible { outline-color: currentColor; }
+}
 
 @media (max-width: 760px) {
   .cometcms-mv--cards:not(.cometcms-mv--columns-auto) .c-menu-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }

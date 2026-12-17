@@ -2,6 +2,7 @@
   "title": "Stats",
   "description": "Key numbers that count up when they scroll into view.",
   "icon": "mdi:counter",
+  "category": "Essentials",
   "props": {
     "items": {
       "type": "list",

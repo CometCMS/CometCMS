@@ -1,6 +1,7 @@
 {
   "title": "Feature",
   "description": "An icon, a heading and a short text.",
+  "category": "Essentials",
   "props": {
     "icon": { "type": "icon", "label": "Icon", "default": "mdi:check" },
     "title": { "type": "string", "label": "Heading", "max": 120, "default": "Fast by default" },

@@ -2,6 +2,7 @@
   "title": "OS Download",
   "description": "Download buttons with OS-specific labels, captions, links and colors. Highlights or shows the visitor's matching platform.",
   "icon": "mdi:download-outline",
+  "category": "Essentials",
   "keywords": ["download", "windows", "linux", "mac", "operating system", "button"],
   "props": {
     "downloads": {

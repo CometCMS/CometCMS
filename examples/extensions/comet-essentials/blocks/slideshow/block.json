@@ -2,6 +2,7 @@
   "title": "Slideshow",
   "description": "Image slides with captions, links, keyboard navigation and optional autoplay.",
   "icon": "mdi:view-carousel-outline",
+  "category": "Essentials",
   "props": {
     "label": {
       "type": "string",

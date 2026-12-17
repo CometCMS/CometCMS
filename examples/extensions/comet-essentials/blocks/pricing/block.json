@@ -2,6 +2,7 @@
   "title": "Pricing plan",
   "description": "A plan with its price, features and a call to action.",
   "icon": "mdi:tag-outline",
+  "category": "Essentials",
   "props": {
     "name": {
       "type": "string",

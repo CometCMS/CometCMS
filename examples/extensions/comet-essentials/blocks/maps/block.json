@@ -2,6 +2,7 @@
   "title": "Maps",
   "description": "An OpenStreetMap location pin. Enter latitude, longitude and choose the initial zoom level; no API key needed.",
   "icon": "mdi:map-marker-radius-outline",
+  "category": "Essentials",
   "props": {
     "label": {
       "type": "string",

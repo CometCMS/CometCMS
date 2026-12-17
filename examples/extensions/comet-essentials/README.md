@@ -1,6 +1,6 @@
 # Comet Essentials
 
-The CometCMS builder extension: Before / after, Callout, Card, Logo bar, Feature, Maps, OS Download, Pricing plan, Slideshow, Stats, Testimonial and Vertical Text. Extension ID: `cometcms/essentials`.
+The CometCMS builder extension: Before / after, Callout, Card, Logo bar, Feature, Maps, OS Download, Pricing plan, Slideshow, Stats, Testimonial and Vertical Text. They appear in their own **Essentials** group of the elements palette. Extension ID: `cometcms/essentials`.
 
 Validate and extension from the repository root:
 

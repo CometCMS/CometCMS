@@ -2,6 +2,7 @@
   "title": "Logo bar",
   "description": "An endlessly scrolling row of logos with optional links, faded edges, grayscale and pause on hover.",
   "icon": "mdi:panorama-horizontal-outline",
+  "category": "Essentials",
   "props": {
     "label": { "type": "string", "label": "Accessible name", "max": 100, "default": "Our partners" },
     "logos": {

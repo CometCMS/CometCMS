@@ -1,0 +1,104 @@
+{
+  "$schema": "../../../../../schemas/block.schema.json",
+  "title": "Mega Menu",
+  "description": "A horizontal menu whose items open a wide panel with their links in columns.",
+  "icon": "mdi:page-layout-header",
+  "category": "Navigation",
+  "keywords": [
+    "menu",
+    "dropdown",
+    "header",
+    "columns"
+  ],
+  "props": {
+    "navigation": {
+      "use": "navigation"
+    },
+    "style": {
+      "type": "enum",
+      "label": "Link style",
+      "options": [
+        "soft",
+        "underline",
+        "plain"
+      ],
+      "default": "soft",
+      "option_labels": {
+        "soft": "Soft",
+        "underline": "Underline",
+        "plain": "Plain"
+      }
+    },
+    "panel_width": {
+      "type": "enum",
+      "label": "Panel width",
+      "options": [
+        "section",
+        "menu"
+      ],
+      "default": "section",
+      "option_labels": {
+        "section": "Section",
+        "menu": "Menu"
+      },
+      "group": "Layout",
+      "help": "Section opens the panel below the whole section, best in a header. Menu opens a box below the links, as wide as this element."
+    },
+    "columns": {
+      "type": "enum",
+      "label": "Panel columns",
+      "options": [
+        "auto",
+        "two",
+        "three",
+        "four"
+      ],
+      "default": "auto",
+      "option_labels": {
+        "auto": "Auto-fit",
+        "two": "2",
+        "three": "3",
+        "four": "4"
+      },
+      "group": "Layout"
+    },
+    "alignment": {
+      "type": "enum",
+      "label": "Alignment",
+      "options": [
+        "start",
+        "center",
+        "end"
+      ],
+      "default": "start",
+      "option_labels": {
+        "start": "Start",
+        "center": "Center",
+        "end": "End"
+      },
+      "group": "Layout"
+    },
+    "dividers": {
+      "type": "bool",
+      "label": "Lines under headings",
+      "group": "Layout"
+    },
+    "accent": {
+      "use": "accent"
+    },
+    "surface": {
+      "use": "surface",
+      "label": "Panel color",
+      "help": "Background of the panel. Leave empty to use the page background."
+    },
+    "corners": {
+      "use": "corners"
+    },
+    "density": {
+      "use": "density"
+    },
+    "uppercase": {
+      "use": "uppercase"
+    }
+  }
+}

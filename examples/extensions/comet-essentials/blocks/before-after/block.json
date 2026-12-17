@@ -2,6 +2,7 @@
   "title": "Before / after",
   "description": "Compare two images with a draggable divider and a keyboard-accessible slider.",
   "icon": "mdi:compare-horizontal",
+  "category": "Essentials",
   "props": {
     "before_image": { "type": "media", "label": "Before image" },
     "after_image": { "type": "media", "label": "After image" },

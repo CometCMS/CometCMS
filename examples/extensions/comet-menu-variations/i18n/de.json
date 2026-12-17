@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../schemas/i18n.schema.json",
   "title": "CometCMS - Menü-Varianten",
-  "description": "Pills, segmentierte Tabs, ein nummerierter Index, Karten, eine Seitenleiste und Inline-Links aus deinen Website-Menüs, jeweils mit Stilen, Formen und Abständen.",
+  "description": "Ein Mega-Menü, Pills, segmentierte Tabs, ein nummerierter Index, Karten, eine Seitenleiste und Inline-Links aus deinen Website-Menüs, jeweils mit Stilen, Formen und Abständen.",
   "shared_props": {
     "navigation": {
       "label": "Menü"
@@ -171,6 +171,60 @@
             "end": "Ende",
             "between": "Verteilt"
           }
+        }
+      }
+    },
+    "menu-mega": {
+      "title": "Mega-Menü",
+      "description": "Ein horizontales Menü, dessen Einträge ein breites Panel mit Links in Spalten öffnen.",
+      "category": "Navigation",
+      "keywords": [
+        "menü",
+        "dropdown",
+        "header",
+        "spalten"
+      ],
+      "props": {
+        "style": {
+          "label": "Linkstil",
+          "options": {
+            "soft": "Dezent",
+            "underline": "Unterstrichen",
+            "plain": "Schlicht"
+          }
+        },
+        "panel_width": {
+          "label": "Panelbreite",
+          "group": "Layout",
+          "options": {
+            "section": "Abschnitt",
+            "menu": "Menü"
+          },
+          "help": "„Abschnitt“ öffnet das Panel unter dem gesamten Abschnitt, ideal im Header. „Menü“ öffnet eine Box unter den Links, so breit wie dieses Element."
+        },
+        "columns": {
+          "label": "Panelspalten",
+          "group": "Layout",
+          "options": {
+            "auto": "Automatisch"
+          }
+        },
+        "alignment": {
+          "label": "Ausrichtung",
+          "group": "Layout",
+          "options": {
+            "start": "Anfang",
+            "center": "Mitte",
+            "end": "Ende"
+          }
+        },
+        "dividers": {
+          "label": "Linien unter Überschriften",
+          "group": "Layout"
+        },
+        "surface": {
+          "label": "Panelfarbe",
+          "help": "Hintergrund des Panels. Leer lassen, um den Seitenhintergrund zu verwenden."
         }
       }
     },

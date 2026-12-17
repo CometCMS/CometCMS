@@ -2,6 +2,7 @@
   "title": "Vertical Text",
   "description": "A heading rotated clockwise or counterclockwise, or stacked letter by letter.",
   "icon": "mdi:format-text-rotation-vertical",
+  "category": "Essentials",
   "props": {
     "text": {
       "type": "string",

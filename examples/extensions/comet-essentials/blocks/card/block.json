@@ -2,6 +2,7 @@
   "title": "Card",
   "description": "An image, a heading, a link and any elements you place inside.",
   "icon": "mdi:card-text-outline",
+  "category": "Essentials",
   "props": {
     "image": {
       "type": "media",
