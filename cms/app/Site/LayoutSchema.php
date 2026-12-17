@@ -337,6 +337,17 @@ final class LayoutSchema
         return array_keys(array_filter($props, static fn(array $spec): bool => in_array($spec['type'], self::BLOCK_CONTENT_TYPES, true)));
     }
 
+    /** Props that only change how an element looks; the builder shows them with its style. */
+    public static function stylingProps(string $kind): array
+    {
+        return match ($kind) {
+            'button' => ['button_color', 'button_text_color', 'button_border_color'],
+            'icon' => ['shape', 'shape_color', 'shape_padding'],
+            'section' => array_values(array_filter(array_keys(self::propSpec($kind)), static fn(string $key): bool => str_starts_with($key, 'divider_'))),
+            default => [],
+        };
+    }
+
     /** Props that can be bound to content fields, and what they bind to. */
     public static function bindings(string $kind, ?ExtensionRegistry $blocks = null): array
     {
@@ -711,6 +722,7 @@ final class LayoutSchema
         foreach ([...self::STRUCTURE, ...self::ELEMENTS, ...$custom, ...$backgrounds, 'tab', self::COMPONENT, self::PAGE_CONTENT, self::COMPONENT_AREA, self::AREA_CONTENT, self::MODAL, ...self::MODAL_ELEMENTS] as $kind) {
             $props = self::propSpec($kind, $blocks);
             foreach (self::localizedProps($kind, $blocks) as $key) $props[$key]['localized'] = true;
+            foreach (self::stylingProps($kind) as $key) $props[$key]['styling'] = true;
             foreach (self::bindings($kind, $blocks) as $key => $binding) {
                 $props[$key]['binding'] = $binding;
             }

@@ -156,3 +156,21 @@ describe('entry list inspector', () => {
     expect(await listControls({ list_source: 'search' })).not.toContain('filters')
   })
 })
+
+describe('style tab on pages with a fixed structure', () => {
+  it.each([[true, true], [false, false]])('is offered when styling is %s', async (styling, shown) => {
+    const app = createSSRApp({ setup() {
+      const builder = createSiteBuilder({ t })
+      builder.spec.value = { kinds: { heading: { props: { text: { localized: true }, level: {} } } } }
+      builder.load([{ id: 'element', kind: 'heading', props: {}, style: {}, children: [] }])
+      builder.pageEditing.value = 'structured'
+      builder.styling.value = styling
+      builder.select('element')
+      return () => h(BuilderInspector)
+    } })
+    const html = await renderToString(app)
+    expect(html.includes('role="tablist"')).toBe(shown)
+    expect(html).toContain('data-control="text"')
+    expect(html).not.toContain('data-control="level"')
+  })
+})

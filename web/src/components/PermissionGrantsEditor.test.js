@@ -136,7 +136,7 @@ describe("permission editor", () => {
       createSSRApp(PermissionGrantsEditor, { modelValue: [] }),
     );
     expect(html).toContain("Page builder");
-    expect(html).toContain("Content only");
+    expect(html).toContain("Content &amp; style");
     expect(Object.keys(levels("builder"))).toEqual([
       "none",
       "pageContent",

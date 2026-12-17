@@ -1278,6 +1278,7 @@ async function load(next = requested) {
     }
     builder.pageEditing.value = target === "page" ? data.editing ?? "freeform" : "freeform";
     builder.structureLocked.value = target === "page" && !!data.structure_locked;
+    builder.styling.value = target === "page" && !!data.can_style;
     starter.value = target === "page" && data.content_mode === "starter";
     if (target === "page") {
       pageLayouts.value = data.page_layouts ?? [];

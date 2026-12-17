@@ -106,8 +106,10 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   /** Why a new page content element could not get a field of its own. */
   const pageFieldError = ref('')
   const pageEditing = ref('freeform')
-  /** The user's role fixes the page's structure and styling, whatever its layout allows. */
+  /** The user's role fixes the page's structure, whatever its layout allows. */
   const structureLocked = ref(false)
+  /** A page with a fixed structure may still be styled. */
+  const styling = ref(false)
   const constrained = computed(() => pageEditing.value !== 'freeform')
   const flexible = computed(() => pageEditing.value === 'flexible')
   const isPageSection = (id) => flexible.value && nodes.value.some(node => node.id === id)
@@ -563,8 +565,15 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
     return Array.isArray(value) ? value.length === 0 : value === fallback
   }
 
+  /** Whether the key changes how the node looks and may be edited: always on free pages, else where styling is allowed. */
+  function canStyle(node, group, key) {
+    if (!constrained.value) return true
+    return styling.value && !!node && (group === 'style' || !!spec.value?.kinds?.[node.kind]?.props?.[key]?.styling)
+  }
+
   function updateValue(id, group, key, value) {
-    if (constrained.value && (group !== 'props' || !spec.value?.kinds?.[findNode(nodes.value, id)?.kind]?.props?.[key]?.localized)) return
+    const edited = findNode(nodes.value, id)
+    if (!canStyle(edited, group, key) && (group !== 'props' || !spec.value?.kinds?.[edited?.kind]?.props?.[key]?.localized)) return
     mutate((tree) => {
       const node = findNode(tree, id)
       if (!node) return
@@ -623,8 +632,8 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Edit as the inspector does: on tablet/mobile or in a state, overridable keys change only there. */
   function editValue(id, group, key, value) {
-    if (constrained.value) return updateValue(id, group, key, value)
     const node = findNode(nodes.value, id)
+    if (!canStyle(node, group, key)) return updateValue(id, group, key, value)
     const target = node ? overrideTarget(node, group, key) : null
     if (node && !editableInState(node, group, key)) return
     if (!target) return updateValue(id, group, key, value)
@@ -637,7 +646,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Several edits as one step, e.g. both offsets of a moved element; each goes where editValue() would put it. */
   function editValues(id, group, values) {
-    if (constrained.value) return false
+    if (!Object.keys(values).every((key) => canStyle(findNode(nodes.value, id), group, key))) return false
     if (translating.value) return
     mutate((tree) => {
       const node = findNode(tree, id)
@@ -656,7 +665,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   }
 
   function resetOverride(id, overrideGroup, variant, group, key) {
-    if (constrained.value) return false
+    if (!canStyle(findNode(nodes.value, id), group, key)) return false
     if (translating.value) return
     mutate((tree) => {
       const node = findNode(tree, id)
@@ -1362,7 +1371,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
     subfieldsOf, templateOwner, fieldConfig, isTemplateField, isDropContainer, typeFields, entryContext,
     customizeCard, resetCard, isCard,
     updateValue, renameNode, insert,
-    device, styleState, overrideTarget, editableInState, viewValue, overridesOf, editValue, editValues, resetOverride, dropAt, remove, duplicate, shift, make, columnRowFor, setColumns,
+    device, styleState, canStyle, overrideTarget, editableInState, viewValue, overridesOf, editValue, editValues, resetOverride, dropAt, remove, duplicate, shift, make, columnRowFor, setColumns,
     kindLabel, nodeLabel, isStacked, nodeSummary,
     clipboard, styleClipboard, contextMenu, copy, paste, pasteStyle,
     addColumn, addSectionAfter, openContextMenu, closeContextMenu,
@@ -1372,7 +1381,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
     replaceWithInstance, convertToComponent, detach, editComponent,
     componentTrees, loadComponentTree, isEditable, toggleEditable, instanceFields, hasInstanceValue, setInstanceValue, resetInstanceValue,
     fieldDialog, canMakeField, convertToField,
-    pageEditing, structureLocked, constrained, flexible, pageFields, placedPageFields, freePageFields, canAddPageField, setUpPageArea, choosePageArea, renamePageField, pageFieldError, holdsPageContent,
+    pageEditing, structureLocked, styling, constrained, flexible, pageFields, placedPageFields, freePageFields, canAddPageField, setUpPageArea, choosePageArea, renamePageField, pageFieldError, holdsPageContent,
   }
 
   provide(KEY, api)

@@ -117,7 +117,7 @@
       </button>
     </div>
 
-    <div v-if="!isInstance && !builder.constrained.value" class="mx-3 mb-1 flex shrink-0 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1" role="tablist">
+    <div v-if="!isInstance && (!builder.constrained.value || builder.styling.value)" class="mx-3 mb-1 flex shrink-0 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1" role="tablist">
       <button
         v-for="option in inspectorTabs"
         :key="option.value"
@@ -211,8 +211,8 @@
         </div>
       </template>
 
-      <template v-else-if="builder.constrained.value">
-        <p class="text-xs text-slate-500">{{ t(builder.structureLocked.value && !builder.flexible.value ? 'site.page.lockedHint' : 'site.page.' + builder.pageEditing.value + 'Hint') }}</p>
+      <template v-else-if="builder.constrained.value && !(builder.styling.value && tab === 'style')">
+        <p class="text-xs text-slate-500">{{ t(builder.styling.value ? 'site.page.lockedHint' : 'site.page.' + builder.pageEditing.value + 'Hint') }}</p>
         <BuilderControl v-for="key in visibleProps.filter(key => propSpec[key]?.localized)" :key="node.id + key" :node="node" :name="key" :def="propSpec[key]" :value="node.props[key]" :variants="false" @update="builder.updateValue(node.id, 'props', key, $event)" />
       </template>
       <template v-else-if="tab === 'content'">
@@ -713,7 +713,7 @@ const styleGroups = computed(() => {
   return STYLE_GROUPS
     .map((group) => {
       const part = group.part ?? "style";
-      const keys = group.keys.filter((key) => allowed[part].includes(key) && (part === "props" ? propVisible(key) : styleVisible(key)) && builder.editableInState(node.value, part, key));
+      const keys = group.keys.filter((key) => allowed[part].includes(key) && (part === "props" ? propVisible(key) : styleVisible(key)) && builder.editableInState(node.value, part, key) && builder.canStyle(node.value, part, key));
       return { ...group, part, keys };
     })
     .filter((group) => group.keys.length > 0);

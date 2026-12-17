@@ -1187,6 +1187,31 @@ describe('page editing modes', () => {
     expect(builder.isDirty.value).toBe(false)
   })
 
+  it('lets a role with a locked structure style elements, also per device', async () => {
+    const builder = await builderFixture()
+    const kind = builder.spec.value.kinds.text
+    kind.props.size = {}
+    kind.props.shape = { styling: true }
+    kind.responsive = { style: ['padding_top'], props: [] }
+    builder.pageEditing.value = 'structured'
+    builder.styling.value = true
+    const section = builder.nodes.value[0]
+    const text = section.children[0].children[0].children[0]
+    builder.editValue(text.id, 'style', 'padding_top', 'lg')
+    builder.editValue(text.id, 'props', 'shape', 'circle')
+    builder.editValue(text.id, 'props', 'size', 'lg')
+    expect(text.style.padding_top).toBe('lg')
+    expect(text.props.shape).toBe('circle')
+    expect(text.props.size).not.toBe('lg')
+    builder.device.value = 'mobile'
+    builder.editValues(text.id, 'style', { padding_top: 'sm' })
+    expect(text.responsive.mobile.style.padding_top).toBe('sm')
+    builder.resetOverride(text.id, 'responsive', 'mobile', 'style', 'padding_top')
+    expect(text.responsive).toBeUndefined()
+    builder.remove(section.id)
+    expect(builder.nodes.value).toHaveLength(1)
+  })
+
   it('lets flexible pages place and reorder reusable sections without changing their columns', async () => {
     const builder = await builderFixture()
     builder.spec.value.kinds.component = { props: {}, children: [] }

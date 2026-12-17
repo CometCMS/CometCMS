@@ -470,7 +470,7 @@ test('managed page editing modes protect structure and allow reusable sections',
     assert_throws(\CometCMS\Core\ValidationException::class, fn() => $content->savePage('blog', $page['id'], 'design', $nodes, $user));
 });
 
-test('a role without site.structure edits page content but not structure, styling or layout', function (): void {
+test('a role without site.structure edits page content and styling but not structure or layout', function (): void {
     $site = comet_page_test_setup();
     $site->saveLayout('blog', 'detail', comet_page_test_layout());
     $other = $site->createTemplate('blog', 'detail', 'Other', '', ['manual' => true]);
@@ -496,16 +496,27 @@ test('a role without site.structure edits page content but not structure, stylin
     $content->save('blog', ['design' => $nodes, 'title' => 'Renamed'], $locked, $id);
     assert_true(str_contains(json_encode($content->find('blog', $id)['design']), 'Three'));
 
-    // Structure, styling, the way back to the layout's content and the layout itself do not.
+    // So do styles, also per device, and props shown with them.
     $styled = $nodes;
     $styled[0]['style']['padding_top'] = 'lg';
-    foreach ([[], $styled, [...$nodes, comet_page_test_section('new', [])]] as $change) {
+    $styled[0]['responsive']['mobile']['style']['padding_top'] = 'sm';
+    $styled[0]['props']['divider_top'] = 'wave';
+    $content->savePage('blog', $id, 'design', $styled, $locked);
+    $saved = LayoutSchema::pageNodes($content->find('blog', $id)['design'])[0];
+    assert_same(['lg', 'sm', 'wave'], [$saved['style']['padding_top'], $saved['responsive']['mobile']['style']['padding_top'], $saved['props']['divider_top']]);
+
+    // Structure, the way back to the layout's content and the layout itself do not.
+    $rebuilt = $nodes;
+    $rebuilt[0]['props']['vertical_align'] = 'center';
+    $device = $nodes;
+    $device[0]['responsive']['mobile']['props']['vertical_align'] = 'center';
+    foreach ([[], $rebuilt, $device, [...$nodes, comet_page_test_section('new', [])]] as $change) {
         $refused(fn() => $content->savePage('blog', $id, 'design', $change, $locked));
         $refused(fn() => $content->save('blog', ['design' => $change], $locked, $id));
     }
     $refused(fn() => $content->savePage('blog', $id, 'design', null, $locked));
     $refused(fn() => $content->save('blog', ['page_template' => $other['id']], $locked, $id));
-    $refused(fn() => $content->save('blog', ['title' => 'New', 'design' => $styled], $locked));
+    $refused(fn() => $content->save('blog', ['title' => 'New', 'design' => $rebuilt], $locked));
 
     // Older versions come back only with the same structure.
     $restorable = $refusedRevisions = 0;
@@ -517,7 +528,7 @@ test('a role without site.structure edits page content but not structure, stylin
             $refusedRevisions++;
         }
     }
-    assert_same([2, 2], [$restorable, $refusedRevisions]);
+    assert_same([3, 2], [$restorable, $refusedRevisions]);
 
     // Copies keep the design, and a new entry may pick its layout.
     assert_true(str_contains(json_encode($content->duplicate('blog', $id, $locked)['design']), 'own'));
@@ -526,6 +537,12 @@ test('a role without site.structure edits page content but not structure, stylin
 
     // An area its layout made flexible stays flexible.
     assert_same('flexible', \CometCMS\Site\PageEditing::mode(['props' => ['editing' => 'flexible']], true));
+    // Styling fixed by the layout stays fixed.
+    foreach (['structured', 'flexible'] as $mode) {
+        $place = ['props' => ['editing' => $mode], 'children' => $nodes];
+        assert_false(\CometCMS\Site\PageEditing::styling($place, true));
+        $refused(fn() => \CometCMS\Site\PageEditing::validate($site, 'design', $place, null, $styled, true));
+    }
     // Without any website rule, content rights work as before.
     assert_false(\CometCMS\Site\PageEditing::locked($token(['actions' => ['content.*'], 'resources' => ['*']]), \CometCMS\Workspaces\WorkspaceContext::active()));
 });

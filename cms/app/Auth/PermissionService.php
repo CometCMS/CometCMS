@@ -17,7 +17,7 @@ final class PermissionService
      * Narrower actions that a broader one also grants: managing the website
      * includes editing page content, layouts and the global design (theme and
      * fonts) in the page builder. Editing page content includes changing its
-     * structure and styling, unless that is denied. A deny grant on the
+     * structure, unless that is denied. A deny grant on the
      * narrower action still wins.
      */
     public const IMPLIED_BY = [

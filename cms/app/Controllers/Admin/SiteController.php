@@ -583,8 +583,9 @@ final class SiteController extends BaseController
             'page_template' => $entry['page_template'] ?? '',
             'page_layouts' => array_map(static fn(array $item): array => ['id' => $item['id'], 'name' => $item['name']], $this->site->templates($type, 'detail')),
             'editing' => PageEditing::mode($place, $locked),
-            // This user may not change the page's structure, styling or layout.
+            // This user may not change the page's structure or layout, but style it unless the layout fixes that.
             'structure_locked' => $locked,
+            'can_style' => PageEditing::styling($place, $locked),
             'content_mode' => $place['props']['content_mode'] ?? 'inherit',
             'nodes' => $customized ? LayoutSchema::pageNodes($value) : $this->defaultPage($type, $field, $entry),
             'revision' => (string) ($entry['revision'] ?? ''),
