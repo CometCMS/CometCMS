@@ -4,7 +4,7 @@
   "name": "cometcms/fancy-bg-containers",
   "title": "Fancy Backgrounds",
   "description": "Section backgrounds with geometric forms, soft moving lights, deep-space skies and futuristic grids. Theme-aware accents, adjustable intensity and CSS-only motion.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": "CometCMS",
   "license": "MIT",
   "shared_props": {

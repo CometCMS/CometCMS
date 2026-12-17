@@ -74,6 +74,10 @@
   from { opacity: .5; scale: .95; }
   to { opacity: 1; scale: 1.08; }
 }
+@keyframes cometcms-fbg-wave {
+  from { transform: translateX(-3%) skewX(-5deg) scaleY(.94); }
+  to { transform: translateX(3%) skewX(5deg) scaleY(1.08); }
+}
 @keyframes cometcms-fbg-sweep {
   from { translate: 0 -75%; }
   to { translate: 0 75%; }
@@ -137,40 +141,64 @@
   border-radius: 0; rotate: 35deg; box-shadow: none;
 }
 
-/* Soft lights */
+/* Soft lights: sized by the section, with a floor that keeps them large in narrow columns. */
+.cometcms-fbg--lights { --fbg-spread: 1; }
+.cometcms-fbg--lights[data-scale="small"] { --fbg-spread: .7; }
+.cometcms-fbg--lights[data-scale="large"] { --fbg-spread: 1.35; }
 .cometcms-fbg--lights .cometcms-fbg__light {
-  width: calc(var(--fbg-unit) * 8);
-  height: calc(var(--fbg-unit) * 6);
-  max-width: 140%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, var(--fbg-a, #818cf8), transparent 68%);
-  filter: blur(28px);
+  --fbg-light: var(--fbg-a, #818cf8);
+  width: calc(max(85%, 30rem) * var(--fbg-spread));
+  height: calc(max(130%, 26rem) * var(--fbg-spread));
+  /* Eased stops fade out without a visible rim, so no blur filter is needed. */
+  background: radial-gradient(closest-side,
+    color-mix(in srgb, var(--fbg-light) 85%, transparent), color-mix(in srgb, var(--fbg-light) 62%, transparent) 25%,
+    color-mix(in srgb, var(--fbg-light) 30%, transparent) 50%, color-mix(in srgb, var(--fbg-light) 8%, transparent) 78%, transparent);
   animation: cometcms-fbg-float var(--fbg-period) ease-in-out infinite alternate;
 }
-.cometcms-fbg--lights .cometcms-fbg__light--one { top: -35%; left: -15%; }
+.cometcms-fbg--lights .cometcms-fbg__light--one { top: -55%; left: -25%; }
 .cometcms-fbg--lights .cometcms-fbg__light--two {
-  right: -15%; bottom: -35%;
-  background: radial-gradient(ellipse, var(--fbg-b, #e879f9), transparent 68%);
+  --fbg-light: var(--fbg-b, #e879f9);
+  right: -25%; bottom: -60%;
   animation-delay: -11s;
   animation-direction: alternate-reverse;
 }
 .cometcms-fbg--lights .cometcms-fbg__light--three {
-  left: 25%; top: 20%;
-  width: calc(var(--fbg-unit) * 5);
-  height: calc(var(--fbg-unit) * 4);
-  opacity: .6;
+  --fbg-light: color-mix(in oklab, var(--fbg-a, #818cf8), var(--fbg-b, #e879f9));
+  left: 28%; top: 5%;
+  width: calc(max(55%, 20rem) * var(--fbg-spread));
+  height: calc(max(90%, 18rem) * var(--fbg-spread));
+  opacity: .55;
   animation-delay: -18s;
 }
-.cometcms-fbg--lights .cometcms-fbg__ribbon {
-  display: none;
-  inset: -40% -20%;
-  rotate: -20deg;
-  background: conic-gradient(from 90deg at 50% 50%, transparent, var(--fbg-a, #818cf8), transparent 25%, var(--fbg-b, #e879f9), transparent 60%);
-  filter: blur(calc(var(--fbg-unit) * .6));
-  animation: cometcms-fbg-breathe var(--fbg-period) ease-in-out infinite alternate;
+
+/* Polar lights: two curtains of rays with a wavy, bright lower edge, over a faint glow. */
+.cometcms-fbg--lights .cometcms-fbg__ribbon { display: none; inset: 0; }
+.cometcms-fbg--lights .cometcms-fbg__ribbon::before,
+.cometcms-fbg--lights .cometcms-fbg__ribbon::after {
+  content: "";
+  position: absolute;
+  top: -8%; left: 50%;
+  width: calc(max(125%, 60rem) * max(1, var(--fbg-spread)));
+  height: calc(100% * var(--fbg-spread));
+  margin-left: calc(max(125%, 60rem) * max(1, var(--fbg-spread)) / -2);
+  background: linear-gradient(to top, var(--fbg-a, #818cf8) 30%, var(--fbg-b, #e879f9) 80%);
+  -webkit-mask: url(assets/aurora.svg) center / 100% 100% no-repeat;
+  mask: url(assets/aurora.svg) center / 100% 100% no-repeat;
+  transform-origin: 50% 0;
+  animation: cometcms-fbg-wave var(--fbg-period) ease-in-out infinite alternate;
+}
+.cometcms-fbg--lights .cometcms-fbg__ribbon::after {
+  top: -22%;
+  background: linear-gradient(to top, var(--fbg-b, #e879f9) 30%, var(--fbg-a, #818cf8) 80%);
+  -webkit-mask-image: url(assets/aurora-far.svg);
+  mask-image: url(assets/aurora-far.svg);
+  opacity: .6;
+  animation-duration: calc(var(--fbg-period) * 1.4);
+  animation-delay: -7s;
+  animation-direction: alternate-reverse;
 }
 .cometcms-fbg--lights[data-variant="aurora"] > .cometcms-fbg__effects > .cometcms-fbg__ribbon { display: block; }
-.cometcms-fbg--lights[data-variant="aurora"] > .cometcms-fbg__effects > .cometcms-fbg__light { opacity: .3; }
+.cometcms-fbg--lights[data-variant="aurora"] > .cometcms-fbg__effects > .cometcms-fbg__light { opacity: .22; }
 
 /* Deep space */
 .cometcms-fbg--space .cometcms-fbg__nebula {
@@ -181,25 +209,31 @@
   filter: blur(24px);
   animation: cometcms-fbg-breathe var(--fbg-period) ease-in-out infinite alternate;
 }
+/* Star maps with irregular positions, sizes and brightness. The white and the tinted stars of
+   both layers repeat at different distances, so the sky shows no common pattern. */
 .cometcms-fbg--space .cometcms-fbg__stars {
   inset: -12%;
-  background-image:
-    radial-gradient(circle at 15% 23%, #fff 1px, transparent 1.6px),
-    radial-gradient(circle at 73% 61%, #fff 1px, transparent 1.6px),
-    radial-gradient(circle at 42% 87%, var(--fbg-a, #818cf8) 1px, transparent 2px),
-    radial-gradient(circle at 92% 11%, var(--fbg-b, #e879f9) 1px, transparent 2px);
-  background-size:
-    calc(var(--fbg-unit) * 2.9) calc(var(--fbg-unit) * 2.3),
-    calc(var(--fbg-unit) * 3.7) calc(var(--fbg-unit) * 3.1),
-    calc(var(--fbg-unit) * 2.1) calc(var(--fbg-unit) * 2.7),
-    calc(var(--fbg-unit) * 4.3) calc(var(--fbg-unit) * 3.9);
+  background: url(assets/stars.svg) 0 0 / calc(var(--fbg-unit) * 28.1);
   animation: cometcms-fbg-float calc(var(--fbg-period) * 2) linear infinite alternate;
+}
+.cometcms-fbg--space .cometcms-fbg__stars::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, var(--fbg-a, #818cf8) 30%, var(--fbg-b, #e879f9) 70%);
+  -webkit-mask: url(assets/stars-tinted.svg) 30% 60% / calc(var(--fbg-unit) * 17.9);
+  mask: url(assets/stars-tinted.svg) 30% 60% / calc(var(--fbg-unit) * 17.9);
 }
 .cometcms-fbg--space .cometcms-fbg__stars--far {
   rotate: 180deg;
-  opacity: .45;
-  scale: .75;
+  opacity: .5;
+  background-position: 37% 71%;
+  background-size: calc(var(--fbg-unit) * 17.3);
   animation-direction: alternate-reverse;
+}
+.cometcms-fbg--space .cometcms-fbg__stars--far::before {
+  -webkit-mask-size: calc(var(--fbg-unit) * 12.7);
+  mask-size: calc(var(--fbg-unit) * 12.7);
 }
 .cometcms-fbg--space .cometcms-fbg__orbit {
   width: calc(var(--fbg-unit) * 6);

@@ -1,10 +1,10 @@
 # Fancy Backgrounds
 
-Four decorative backgrounds for sections, rows and columns. A background sits behind the content, so a section keeps its rows, columns, widths, heights, sticky and scroll options, and any elements in it stay editable. The effects use CSS only, with no JavaScript, image downloads or dependencies.
+Four decorative backgrounds for sections, rows and columns. A background sits behind the content, so a section keeps its rows, columns, widths, heights, sticky and scroll options, and any elements in it stay editable. The effects use CSS and four small bundled SVG files, with no JavaScript or dependencies.
 
 - **Geometric Forms**: floating outlined shapes, with mixed, rings and angular variants.
-- **Soft Lights**: drifting light orbs or a breathing aurora ribbon.
-- **Deep Space**: layered starfields, optionally with a nebula and planet-like ring.
+- **Soft Lights**: large drifting lights that grow with the section, or polar lights: two waving curtains of rays with a bright lower edge.
+- **Deep Space**: layered starfields with irregularly placed stars of different size and brightness, optionally with a nebula and planet-like ring.
 - **Futuristic Grid**: a perspective floor or flat industrial grid, with a scanning glow and corner marks.
 
 ## Install and use
@@ -38,7 +38,7 @@ Version 1.1 offered the effects as content containers (`block:cometcms/fancy-geo
 
 ## Files
 
-The backgrounds are `backgrounds/<name>/background.json` and `template.html`, stored as `block:cometcms/geometric-forms`, `soft-lights`, `deep-space` and `futuristic-grid` in a section's `style.background_fx`. Their effect controls are declared once under `shared_props` in `comet-extension.json` and shared with the containers, which also use the layout controls (padding, height, alignment). All effect CSS is in the root `style.css`. Each background's `section` field sets how its palette section starts. Editor texts are available in German.
+The backgrounds are `backgrounds/<name>/background.json` and `template.html`, stored as `block:cometcms/geometric-forms`, `soft-lights`, `deep-space` and `futuristic-grid` in a section's `style.background_fx`. Their effect controls are declared once under `shared_props` in `comet-extension.json` and shared with the containers, which also use the layout controls (padding, height, alignment). All effect CSS is in the root `style.css`; `assets/` holds the star maps and aurora curtains, which CSS tints with the effect colors. Each background's `section` field sets how its palette section starts. Editor texts are available in German.
 
 ## Validate and package
 
