@@ -48,7 +48,7 @@
         class="border-b border-slate-100 py-1"
       >
         <span :class="result.allowed ? 'text-emerald-700' : 'text-slate-500'"
-          >{{ result.allowed ? "✓" : "×" }} {{ label(a.split(".")[0]) }} ·
+          >{{ result.allowed ? "✓" : "×" }} {{ label(domainOf(a)) }} ·
           {{ permissionActionLabel(a) }}</span
         >
         <p class="break-words text-xs text-slate-500">
@@ -73,7 +73,7 @@
 import { ref, watch } from "vue";
 import { useI18n } from "../i18n/index.js";
 import { api, getActiveWorkspace } from "../api/index.js";
-import { label, describe } from "../composables/roleAccess.js";
+import { label, describe, domainOf } from "../composables/roleAccess.js";
 import { permissionActionLabel } from "../composables/permissionLabels.js";
 const { t } = useI18n();
 const props = defineProps({

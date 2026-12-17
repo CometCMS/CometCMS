@@ -155,7 +155,9 @@
           </div>
           <p v-if="entryError" class="text-xs text-red-700">{{ entryError }}</p>
           <p
-            v-if="rows.some((row) => !scoped.includes(row.domain))"
+            v-if="
+              rows.some((row) => ![...scoped, 'builder'].includes(row.domain))
+            "
             class="mt-4 text-xs text-slate-600"
           >
             {{ label("global") }}
@@ -311,6 +313,8 @@ const rows = computed(() => {
       )
         rows.push(row);
   }
+  // Keep the page builder in sight, above the list of content types.
+  if (!search.value && area.value === "content") rows.splice(1, 0, rows.pop());
   return rows;
 });
 const canAdd = computed(

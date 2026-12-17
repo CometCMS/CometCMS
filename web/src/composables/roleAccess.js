@@ -7,7 +7,7 @@ import { IMPLIED_BY } from "../stores/permissions.js";
 
 const catalog = Object.values(PERMISSION_ACTIONS).flat();
 export const areas = {
-  content: ["content"],
+  content: ["content", "builder"],
   media: ["media"],
   site: ["site"],
   schema: ["schema"],
@@ -18,12 +18,18 @@ export const areas = {
   maintenance: ["backups", "updates"],
 };
 export const scoped = ["content", "schema", "media"];
+// Editing pages is content work, so it has a row of its own next to content,
+// although its actions belong to the website permissions.
+const BUILDER_ACTIONS = ["site.pages", "site.structure"];
+export function domainOf(action) {
+  return BUILDER_ACTIONS.includes(action) ? "builder" : action.split(".")[0];
+}
 export const actions = Object.fromEntries(
   Object.values(areas)
     .flat()
     .map((domain) => [
       domain,
-      catalog.filter((action) => action.startsWith(domain + ".")),
+      catalog.filter((action) => domainOf(action) === domain),
     ]),
 );
 export const sensitive = (action) =>
@@ -50,10 +56,8 @@ export function levels(domain) {
     presets.edit = [...presets.contribute, "content.revisions.read"];
     presets.publish = [...presets.edit, "content.publish"];
   }
-  if (domain === "site") {
-    presets.pageContent = ["site.pages"];
-    presets.pages = ["site.pages", "site.structure"];
-  }
+  if (domain === "builder")
+    return { ...presets, pageContent: ["site.pages"], pages: all };
   if (domain === "media") presets.upload = [...read, "media.upload"];
   if (["schema", "media", "users", "roles"].includes(domain))
     presets.edit = all.filter((a) => !a.endsWith(".delete"));
@@ -136,7 +140,8 @@ export function parents(domain, resource) {
   return [...new Set(roots)].filter((r) => r !== resource);
 }
 function canonical(domain, r) {
-  if (!scoped.includes(domain) && r === domain + ":*") return "*";
+  if (!scoped.includes(domain) && r === actions[domain][0].split(".")[0] + ":*")
+    return "*";
   if (scoped.includes(domain) && r === "*") return domain + ":*";
   if (domain === "content") {
     r = r.replace(/content:\*:\*$/, "content:*");
@@ -224,8 +229,14 @@ export function access(grants, domain, resource) {
   }
   // In order: a narrower action follows the broader one that implies it.
   for (const [a, b] of Object.entries(IMPLIED_BY)) {
-    if (state[b]?.allowed && !state[a].source)
+    if (!state[a] || state[a].source) continue;
+    const outside = state[b]
+      ? null
+      : access(grants, domainOf(b), resource).state[b];
+    if ((state[b] ?? outside).allowed)
       Object.assign(state[a], { allowed: true, implied: true });
+    // A conditional rule of another row cannot be summarized here either.
+    if (outside?.complex) state[a].complex = true;
   }
   const complex = Object.values(state).some((s) => s.complex);
   const level = complex
@@ -349,7 +360,7 @@ export function workspaceSummary(grants, domain) {
 }
 export function describe(item) {
   const { action, resource, effect, fields, conditions } = item;
-  const domain = action.split(".")[0];
+  const domain = domainOf(action);
   const scope = scopeLabel(resource);
   return [
     effect === "deny" ? label("deny") : null,

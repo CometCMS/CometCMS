@@ -345,7 +345,7 @@ const preset = ref("blank"),
     "designer",
     "admin",
   ];
-const columns = ["content", "media", "site", "administration"];
+const columns = ["content", "builder", "media", "site", "administration"];
 const members = (role) => users.value?.filter((u) => u.role === role.id) ?? [];
 const pair = computed(() =>
   roles.value.filter((r) => selected.value.includes(r.id)),

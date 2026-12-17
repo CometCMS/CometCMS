@@ -10,6 +10,9 @@
         >
           {{ scopeLabel(resource) }}
         </p>
+        <p v-if="domain === 'builder'" class="text-xs text-slate-500">
+          {{ label("builderHint") }}
+        </p>
         <span v-if="nested && !cell.local" class="text-xs text-slate-500">{{
           label("inherited")
         }}</span>
@@ -67,6 +70,9 @@
       </p>
       <p v-if="domain === 'site'" class="text-xs text-slate-600">
         {{ t("perm.siteHint") }}
+      </p>
+      <p v-if="domain === 'builder'" class="text-xs text-slate-600">
+        {{ t("perm.builderHint") }}
       </p>
       <div class="grid gap-3 md:grid-cols-2">
         <label v-for="a in visible" :key="a" class="flex items-center gap-2">

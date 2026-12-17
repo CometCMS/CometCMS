@@ -76,7 +76,7 @@ describe("permission editor", () => {
     expect(difference(changed, original)).toEqual([]);
     expect(changed.slice(-2)).toEqual(original.slice(-2));
     const mixed = rule(["profile.read", "site.pages"], ["*"]);
-    expect(setLevel([mixed], "site", "*", "none")).toEqual([
+    expect(setLevel([mixed], "builder", "*", "none")).toEqual([
       rule(["profile.read"], ["*"]),
     ]);
   });
@@ -114,28 +114,61 @@ describe("permission editor", () => {
   });
   it("locks page structure for a role that edits page content", () => {
     const pages = [rule(["site.pages"], ["*"])];
-    expect(access(pages, "site", "*").level).toBe("pages");
-    const locked = setLevel(pages, "site", "*", "pageContent");
+    expect(access(pages, "builder", "*").level).toBe("pages");
+    const locked = setLevel(pages, "builder", "*", "pageContent");
     expect(locked.at(-1)).toMatchObject({
       effect: "deny",
       actions: ["site.structure"],
     });
-    expect(access(locked, "site", "*").level).toBe("pageContent");
+    expect(access(locked, "builder", "*").level).toBe("pageContent");
     expect(
-      access(setLevel(locked, "site", "*", "pages"), "site", "*").state[
+      access(setLevel(locked, "builder", "*", "pages"), "builder", "*").state[
         "site.structure"
       ].allowed,
     ).toBe(true);
     expect(
-      access(setAction(pages, "site", "*", "site.structure", false), "site", "*")
+      access(setAction(pages, "builder", "*", "site.structure", false), "builder", "*")
         .level,
     ).toBe("pageContent");
   });
+  it("offers page editing under content, apart from the website", async () => {
+    const html = await renderToString(
+      createSSRApp(PermissionGrantsEditor, { modelValue: [] }),
+    );
+    expect(html).toContain("Page builder");
+    expect(html).toContain("Content only");
+    expect(Object.keys(levels("builder"))).toEqual([
+      "none",
+      "pageContent",
+      "pages",
+    ]);
+
+    // Managing the website includes it, until it is restricted on its own.
+    const site = setLevel([], "site", "*", "full");
+    expect(summary(site, "builder")).toBe("pages");
+    for (const level of ["none", "pageContent"]) {
+      const restricted = setLevel(site, "builder", "*", level);
+      expect(summary(restricted, "builder")).toBe(level);
+      expect(summary(restricted, "site")).toBe("full");
+    }
+    // Neither row rewrites the other's rules.
+    const both = setLevel(site, "builder", "*", "pages");
+    expect(summary(setLevel(both, "site", "*", "none"), "builder")).toBe(
+      "pages",
+    );
+    expect(summary([rule(["site.pages"], ["site:*"])], "builder")).toBe(
+      "pages",
+    );
+    const conditional = [
+      rule(["site.manage"], ["*"], { conditions: { status: ["draft"] } }),
+    ];
+    expect(setLevel(conditional, "builder", "*", "none")).toBe(conditional);
+  });
   it("does not silently remove inherited site permissions or grant unrestricted editing to contributors", () => {
     const site = [rule(["site.manage"], ["*"])];
-    expect(access(site, "site", "*").state["site.pages"].implied).toBe(true);
+    expect(access(site, "builder", "*").state["site.pages"].implied).toBe(true);
     expect(
-      setAction(site, "site", "*", "site.pages", false).at(-1).effect,
+      setAction(site, "builder", "*", "site.pages", false).at(-1).effect,
     ).toBe("deny");
     const author = template("author");
     expect(
