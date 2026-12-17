@@ -209,8 +209,19 @@ final class ContentRepository
         $site = new SiteRepository($this->workspace);
         $site->validateEntryUrls($site->settings(), $entry);
         $pageFields = array_filter($site->types()[$collection]['fields'] ?? [], static fn(array $field): bool => $field['type'] === 'page');
-        if ($pageFields && ($existing === null || array_intersect_key($payload, $pageFields))) {
+        // Picking a layout is part of creating an entry; switching it later changes the page's layout.
+        if ($existing !== null && ($entry['page_template'] ?? '') !== ($existing['page_template'] ?? '') && PageEditing::locked($user, $this->workspace)) {
+            throw new ValidationException(['page_template' => PageEditing::LOCKED_MESSAGE]);
+        }
+        $written = array_intersect_key($payload, $pageFields);
+        if ($pageFields && ($existing === null || $written)) {
             $places = $this->pagePlaces($site, $collection, $entry);
+            if ($written && PageEditing::locked($user, $this->workspace)) {
+                foreach (array_keys($written) as $field) {
+                    if (($entry['values'][$field] ?? null) === ($existing['values'][$field] ?? null)) continue;
+                    PageEditing::validate($site, $field, $places[$field] ?? null, $existing[$field] ?? null, LayoutSchema::pageNodes($entry['values'][$field] ?? null), true);
+                }
+            }
             foreach ($places as $field => $place) {
                 if (!isset($pageFields[$field])) continue;
                 if (array_key_exists($field, $payload) && ($existing !== null || isset($entry['values'][$field]))) {
@@ -265,7 +276,10 @@ final class ContentRepository
             $entry = $this->stored($existing);
             $site = new SiteRepository($this->workspace);
             $place = $this->pagePlaces($site, $collection, $existing)[$field] ?? null;
-            if ($place && $nodes !== null && $place['props']['editing'] !== 'freeform') {
+            if (PageEditing::locked($user, $this->workspace)) {
+                // Going back to the layout's content would drop a structure made for this page.
+                PageEditing::validate($site, $field, $place, $existing[$field] ?? null, $nodes !== null ? LayoutSchema::normalize($nodes) : $place['children'] ?? [], true);
+            } elseif ($place && $nodes !== null && $place['props']['editing'] !== 'freeform') {
                 PageEditing::validate($site, $field, $place, $existing[$field] ?? null, LayoutSchema::normalize($nodes));
             }
             $starter = ($place['props']['content_mode'] ?? '') === 'starter';
@@ -487,6 +501,16 @@ final class ContentRepository
         if ($authorize !== null) $authorize($current, $entry, $this->revisionChanges($current, $entry));
         $site = new SiteRepository($this->workspace);
         $site->validateEntryUrls($site->settings(), $entry);
+        $changedPages = array_filter($this->types->find($collection)['fields'] ?? [], static fn(array $config, string $field): bool => ($config['type'] ?? '') === 'page'
+            && ($entry['values'][$field] ?? null) !== ($current['values'][$field] ?? null), ARRAY_FILTER_USE_BOTH);
+        if ($changedPages && PageEditing::locked($user, $this->workspace)) {
+            $places = $this->pagePlaces($site, $collection, $current);
+            foreach (array_keys($changedPages) as $field) {
+                $value = $entry['values'][$field] ?? null;
+                PageEditing::validate($site, $field, $places[$field] ?? null, $current[$field] ?? null,
+                    LayoutSchema::hasPageContent($value) ? LayoutSchema::pageNodes($value) : $places[$field]['children'] ?? [], true);
+            }
+        }
 
         $this->writeRevision($collection, $id, $current, 'content.revision_restore', $user);
 

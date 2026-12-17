@@ -408,7 +408,7 @@
               <select
                 id="content-template"
                 v-model="pageTemplate"
-                :disabled="isReadOnly"
+                :disabled="isReadOnly || !!siteLinks?.structure_locked"
                 class="form-select w-full rounded-lg border-slate-300 text-sm"
                 :class="{ 'border-red-400': fieldErrors.page_template }"
                 aria-describedby="content-template-hint"

@@ -15,6 +15,7 @@ use CometCMS\Site\FormRepository;
 use CometCMS\Site\FormSpamFolder;
 use CometCMS\Site\FormCaptchaSettings;
 use CometCMS\Site\LayoutSchema;
+use CometCMS\Site\PageEditing;
 use CometCMS\Site\PageRenderer;
 use CometCMS\Site\PreviewRepository;
 use CometCMS\Site\RevisionChanges;
@@ -279,6 +280,7 @@ final class SiteController extends BaseController
             'can_manage' => $this->can($user, 'site.manage', ['resource' => 'site:*']),
             'can_edit_layouts' => $this->can($user, 'site.layouts', ['resource' => 'site:*']),
             'can_edit_pages' => $this->can($user, 'site.pages', ['resource' => 'site:*']),
+            'structure_locked' => PageEditing::locked($user, $this->site->workspace()),
             // Page fields with a place in the content area this entry's template shows.
             'page_fields' => $routed && isset($this->site->types()[$type]) ? $this->placedPageFields($this->site->types()[$type], $type, $entry) : [],
             'template' => $routed && $entry !== null ? $this->entryTemplate($type, $entry) : null,
@@ -568,7 +570,8 @@ final class SiteController extends BaseController
      */
     public function page(string $type, string $id): never
     {
-        [$schema, $entry, $field] = $this->requirePage($type, $id, (string) ($_GET['field'] ?? ''), true);
+        [$schema, $entry, $field, $user] = $this->requirePage($type, $id, (string) ($_GET['field'] ?? ''), true);
+        $locked = PageEditing::locked($user, $this->site->workspace());
         $context = $this->context();
         $places = LayoutSchema::pagePlaces($this->site->layout($type, 'detail', $this->entryTemplate($type, $entry)['id']));
         $place = $places[$field];
@@ -579,7 +582,9 @@ final class SiteController extends BaseController
             'page_fields' => array_keys($places),
             'page_template' => $entry['page_template'] ?? '',
             'page_layouts' => array_map(static fn(array $item): array => ['id' => $item['id'], 'name' => $item['name']], $this->site->templates($type, 'detail')),
-            'editing' => $place['props']['editing'] ?? 'freeform',
+            'editing' => PageEditing::mode($place, $locked),
+            // This user may not change the page's structure, styling or layout.
+            'structure_locked' => $locked,
             'content_mode' => $place['props']['content_mode'] ?? 'inherit',
             'nodes' => $customized ? LayoutSchema::pageNodes($value) : $this->defaultPage($type, $field, $entry),
             'revision' => (string) ($entry['revision'] ?? ''),

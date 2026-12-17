@@ -112,6 +112,25 @@ describe("permission editor", () => {
       expect(setLevel(grants, "content", "content:*", "full")).toBe(grants);
     }
   });
+  it("locks page structure for a role that edits page content", () => {
+    const pages = [rule(["site.pages"], ["*"])];
+    expect(access(pages, "site", "*").level).toBe("pages");
+    const locked = setLevel(pages, "site", "*", "pageContent");
+    expect(locked.at(-1)).toMatchObject({
+      effect: "deny",
+      actions: ["site.structure"],
+    });
+    expect(access(locked, "site", "*").level).toBe("pageContent");
+    expect(
+      access(setLevel(locked, "site", "*", "pages"), "site", "*").state[
+        "site.structure"
+      ].allowed,
+    ).toBe(true);
+    expect(
+      access(setAction(pages, "site", "*", "site.structure", false), "site", "*")
+        .level,
+    ).toBe("pageContent");
+  });
   it("does not silently remove inherited site permissions or grant unrestricted editing to contributors", () => {
     const site = [rule(["site.manage"], ["*"])];
     expect(access(site, "site", "*").state["site.pages"].implied).toBe(true);

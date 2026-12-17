@@ -50,7 +50,10 @@ export function levels(domain) {
     presets.edit = [...presets.contribute, "content.revisions.read"];
     presets.publish = [...presets.edit, "content.publish"];
   }
-  if (domain === "site") presets.pages = ["site.pages"];
+  if (domain === "site") {
+    presets.pageContent = ["site.pages"];
+    presets.pages = ["site.pages", "site.structure"];
+  }
   if (domain === "media") presets.upload = [...read, "media.upload"];
   if (["schema", "media", "users", "roles"].includes(domain))
     presets.edit = all.filter((a) => !a.endsWith(".delete"));
@@ -219,6 +222,7 @@ export function access(grants, domain, resource) {
       allowed: !!source && source.effect !== "deny",
     };
   }
+  // In order: a narrower action follows the broader one that implies it.
   for (const [a, b] of Object.entries(IMPLIED_BY)) {
     if (state[b]?.allowed && !state[a].source)
       Object.assign(state[a], { allowed: true, implied: true });
@@ -270,14 +274,15 @@ export function setLevel(grants, domain, resource, level) {
     (level === "contribute" && base["content.update"].allowed)
   )
     return grants;
-  // Deny only inherited rights. Denying every unselected action here
-  // would also block more specific allows on child resources.
+  const granted = [...rest, ...presetRules(domain, resource, level)];
+  // Deny only rights that are inherited or come with the level's own. Denying
+  // every unselected action would also block more specific allows on child resources.
+  const given = access(granted, domain, resource).state;
   const deny = actions[domain].filter(
-    (a) => !list.includes(a) && base[a].allowed,
+    (a) => !list.includes(a) && given[a].allowed,
   );
   return [
-    ...rest,
-    ...presetRules(domain, resource, level),
+    ...granted,
     ...(deny.length ? [rule(resource, deny, "deny")] : []),
   ];
 }

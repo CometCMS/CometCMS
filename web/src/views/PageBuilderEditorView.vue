@@ -1141,7 +1141,8 @@ const layoutMenu = computed(() => {
   const shared = { type: layout.type, schema: builder.type.value };
   if (target.value === "page") {
     // Without another layout to pick, or the right to change this one, there is nothing to do here.
-    return canEditLayouts.value || pageLayouts.value.length > 1 ? { ...shared, shown: shownTemplate.value, templates: pageLayouts.value } : null;
+    const layouts = builder.structureLocked.value ? [] : pageLayouts.value;
+    return canEditLayouts.value || layouts.length > 1 ? { ...shared, shown: shownTemplate.value, templates: layouts } : null;
   }
   if (!canEditLayouts.value) return null;
   return {
@@ -1276,6 +1277,7 @@ async function load(next = requested) {
       builder.rootKind.value = target === "region" && name === MODAL ? MODAL : null;
     }
     builder.pageEditing.value = target === "page" ? data.editing ?? "freeform" : "freeform";
+    builder.structureLocked.value = target === "page" && !!data.structure_locked;
     starter.value = target === "page" && data.content_mode === "starter";
     if (target === "page") {
       pageLayouts.value = data.page_layouts ?? [];
@@ -1476,6 +1478,8 @@ const resetOption = computed(() => {
   if (target.value === "component" || !defaultNodes.value) return null;
   if (target.value === "layout" && editedTemplate.value !== DEFAULT_TEMPLATE) return null;
   const page = target.value === "page";
+  // It would drop the structure made for this page.
+  if (page && builder.structureLocked.value) return null;
   // Without changes of its own, the start is what shows.
   if (!(page ? pageCustomized.value : layoutCustomized.value) && !builder.isDirty.value) return null;
   if (!page) return { label: t("site.builder.resetDefault"), hint: t("site.builder.resetDefaultHint") };

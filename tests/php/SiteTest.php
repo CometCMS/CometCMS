@@ -1066,6 +1066,16 @@ test('managing the website implies editing page content and layouts, which stay 
     assert_false($permissions->allows($denied, 'site.layouts', $site), 'A deny on the narrower action wins over the broader allow.');
     assert_true($permissions->allows($denied, 'site.pages', $site));
 
+    $lock = ['effect' => 'deny', 'actions' => ['site.structure'], 'resources' => ['*']];
+    $locked = $token([['actions' => ['site.pages'], 'resources' => ['*']], $lock]);
+    assert_true($permissions->allows($pages, 'site.structure', $site), 'Editing pages includes their structure unless denied.');
+    assert_true($permissions->allows($manager, 'site.structure', $site));
+    assert_true($permissions->allows($locked, 'site.pages', $site));
+    assert_false($permissions->allows($locked, 'site.structure', $site));
+    assert_same('site.structure', $permissions->firstUncovered($locked, [['actions' => ['site.pages'], 'resources' => ['*']]])['action'] ?? null, 'Locked users cannot hand out unlocked access.');
+    assert_same(null, $permissions->firstUncovered($locked, [['actions' => ['site.pages'], 'resources' => ['*']], $lock]));
+    assert_same(null, $permissions->firstUncovered($manager, [['actions' => ['site.pages'], 'resources' => ['site:*']]]));
+
     $design = $token([['actions' => ['site.design'], 'resources' => ['*']]]);
     assert_true($permissions->allows($design, 'site.design', $site));
     assert_false($permissions->allows($design, 'site.layouts', $site));

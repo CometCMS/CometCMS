@@ -16,17 +16,28 @@ final class PermissionService
     /**
      * Narrower actions that a broader one also grants: managing the website
      * includes editing page content, layouts and the global design (theme and
-     * fonts) in the page builder. A deny grant on the narrower action still wins.
+     * fonts) in the page builder. Editing page content includes changing its
+     * structure and styling, unless that is denied. A deny grant on the
+     * narrower action still wins.
      */
     public const IMPLIED_BY = [
         'site.pages' => 'site.manage',
         'site.layouts' => 'site.manage',
         'site.design' => 'site.manage',
+        'site.structure' => 'site.pages',
     ];
 
     public function allows(array $principal, string $action, array $context = []): bool
     {
         return $this->decision($this->grants($principal), $action, $context)['allowed'];
+    }
+
+    /** Whether a deny rule takes $action from $principal, as opposed to nothing granting it. */
+    public function denies(array $principal, string $action, array $context = []): bool
+    {
+        $decision = $this->decision($this->grants($principal), $action, $context);
+
+        return !$decision['allowed'] && $decision['rule'] !== null;
     }
 
     /** Evaluate normalized grants for both enforcement and the role editor's simulator. */
@@ -77,11 +88,11 @@ final class PermissionService
         return false;
     }
 
-    /** Whether $patterns name $action itself or the broader action that implies it. */
+    /** Whether $patterns name $action itself or a broader action that implies it. */
     private function matchesAction(array $patterns, string $action): bool
     {
         return $this->matchesAny($patterns, $action)
-            || (isset(self::IMPLIED_BY[$action]) && $this->matchesAny($patterns, self::IMPLIED_BY[$action]));
+            || (isset(self::IMPLIED_BY[$action]) && $this->matchesAction($patterns, self::IMPLIED_BY[$action]));
     }
 
     public function capabilities(array $principal): array
@@ -103,7 +114,8 @@ final class PermissionService
      * covered only when, for each of its actions and resources, the principal has
      * an allow grant at least as broad (no narrower field list, no extra
      * conditions) and no deny grant that could overlap it. Delegated deny grants
-     * only ever restrict access and are always acceptable.
+     * only ever restrict access and are always acceptable. Narrower actions that
+     * come with a delegated one count too, unless the delegated grants deny them.
      *
      * @return array{action: string, resource: string}|null null when everything is covered
      */
@@ -121,8 +133,12 @@ final class PermissionService
                 continue;
             }
 
-            foreach ($this->expandActions($grant['actions']) as $action) {
+            $named = $this->expandActions($grant['actions']);
+            foreach ($this->withImplied($named) as $action) {
                 foreach ($grant['resources'] ?: ['*'] as $resource) {
+                    if (!in_array($action, $named, true) && $this->deniedIn($grants, $action, (string) $resource)) {
+                        continue;
+                    }
                     if (!$this->coversPair($own, $action, $resource, $grant)) {
                         return ['action' => $action, 'resource' => $resource];
                     }
@@ -131,6 +147,32 @@ final class PermissionService
         }
 
         return null;
+    }
+
+    /** $actions and every narrower action they grant along the way. */
+    private function withImplied(array $actions): array
+    {
+        do {
+            $count = count($actions);
+            foreach (self::IMPLIED_BY as $narrower => $broader) {
+                if (in_array($broader, $actions, true) && !in_array($narrower, $actions, true)) $actions[] = $narrower;
+            }
+        } while (count($actions) > $count);
+
+        return $actions;
+    }
+
+    /** Whether $grants deny $action on all of $resource, without conditions. */
+    private function deniedIn(array $grants, string $action, string $resource): bool
+    {
+        foreach (self::normalizeGrants($grants) as $grant) {
+            if ($grant['effect'] === 'deny' && !isset($grant['fields']) && empty($grant['conditions'])
+                && $this->matchesAny($grant['actions'], $action) && $this->matchesAny($grant['resources'], $resource)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function coversPair(array $own, string $action, string $resource, array $delegated): bool

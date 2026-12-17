@@ -212,7 +212,7 @@
       </template>
 
       <template v-else-if="builder.constrained.value">
-        <p class="text-xs text-slate-500">{{ t('site.page.' + builder.pageEditing.value + 'Hint') }}</p>
+        <p class="text-xs text-slate-500">{{ t(builder.structureLocked.value && !builder.flexible.value ? 'site.page.lockedHint' : 'site.page.' + builder.pageEditing.value + 'Hint') }}</p>
         <BuilderControl v-for="key in visibleProps.filter(key => propSpec[key]?.localized)" :key="node.id + key" :node="node" :name="key" :def="propSpec[key]" :value="node.props[key]" :variants="false" @update="builder.updateValue(node.id, 'props', key, $event)" />
       </template>
       <template v-else-if="tab === 'content'">

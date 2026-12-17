@@ -106,6 +106,8 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   /** Why a new page content element could not get a field of its own. */
   const pageFieldError = ref('')
   const pageEditing = ref('freeform')
+  /** The user's role fixes the page's structure and styling, whatever its layout allows. */
+  const structureLocked = ref(false)
   const constrained = computed(() => pageEditing.value !== 'freeform')
   const flexible = computed(() => pageEditing.value === 'flexible')
   const isPageSection = (id) => flexible.value && nodes.value.some(node => node.id === id)
@@ -1370,7 +1372,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
     replaceWithInstance, convertToComponent, detach, editComponent,
     componentTrees, loadComponentTree, isEditable, toggleEditable, instanceFields, hasInstanceValue, setInstanceValue, resetInstanceValue,
     fieldDialog, canMakeField, convertToField,
-    pageEditing, constrained, flexible, pageFields, placedPageFields, freePageFields, canAddPageField, setUpPageArea, choosePageArea, renamePageField, pageFieldError, holdsPageContent,
+    pageEditing, structureLocked, constrained, flexible, pageFields, placedPageFields, freePageFields, canAddPageField, setUpPageArea, choosePageArea, renamePageField, pageFieldError, holdsPageContent,
   }
 
   provide(KEY, api)

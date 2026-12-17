@@ -470,6 +470,66 @@ test('managed page editing modes protect structure and allow reusable sections',
     assert_throws(\CometCMS\Core\ValidationException::class, fn() => $content->savePage('blog', $page['id'], 'design', $nodes, $user));
 });
 
+test('a role without site.structure edits page content but not structure, styling or layout', function (): void {
+    $site = comet_page_test_setup();
+    $site->saveLayout('blog', 'detail', comet_page_test_layout());
+    $other = $site->createTemplate('blog', 'detail', 'Other', '', ['manual' => true]);
+    $content = ContentRepository::make();
+    $admin = comet_site_test_user();
+    $token = static fn(array ...$grants): array => ['_principal_type' => 'token', 'id' => 't', 'permissions' => $grants];
+    $pages = ['actions' => ['site.pages', 'content.*'], 'resources' => ['*']];
+    $free = $token($pages);
+    $locked = $token($pages, ['effect' => 'deny', 'actions' => ['site.structure'], 'resources' => ['*']]);
+    $refused = static fn(callable $change) => assert_throws(\CometCMS\Core\ValidationException::class, $change);
+
+    $id = $content->save('blog', ['title' => 'Locked'], $admin)['id'];
+    $design = [comet_page_test_section('own', [comet_page_test_heading('ownh', 'One'), comet_page_test_heading('ownh2', 'Sub')])];
+    $refused(fn() => $content->savePage('blog', $id, 'design', $design + [1 => $design[0]], $locked));
+    $content->savePage('blog', $id, 'design', [...$design, comet_page_test_section('more', [])], $admin);
+    $content->savePage('blog', $id, 'design', $design, $free);
+    $nodes = LayoutSchema::pageNodes($content->find('blog', $id)['design']);
+
+    // Texts change, through the builder and the content API alike.
+    $nodes[0]['children'][0]['children'][0]['children'][0]['props']['text'] = 'Two';
+    $content->savePage('blog', $id, 'design', $nodes, $locked);
+    $nodes[0]['children'][0]['children'][0]['children'][0]['props']['text'] = 'Three';
+    $content->save('blog', ['design' => $nodes, 'title' => 'Renamed'], $locked, $id);
+    assert_true(str_contains(json_encode($content->find('blog', $id)['design']), 'Three'));
+
+    // Structure, styling, the way back to the layout's content and the layout itself do not.
+    $styled = $nodes;
+    $styled[0]['style']['padding_top'] = 'lg';
+    foreach ([[], $styled, [...$nodes, comet_page_test_section('new', [])]] as $change) {
+        $refused(fn() => $content->savePage('blog', $id, 'design', $change, $locked));
+        $refused(fn() => $content->save('blog', ['design' => $change], $locked, $id));
+    }
+    $refused(fn() => $content->savePage('blog', $id, 'design', null, $locked));
+    $refused(fn() => $content->save('blog', ['page_template' => $other['id']], $locked, $id));
+    $refused(fn() => $content->save('blog', ['title' => 'New', 'design' => $styled], $locked));
+
+    // Older versions come back only with the same structure.
+    $restorable = $refusedRevisions = 0;
+    foreach ($content->revisions('blog', $id) as $revision) {
+        try {
+            $content->restoreRevision('blog', $id, $revision['id'], $locked);
+            $restorable++;
+        } catch (\CometCMS\Core\ValidationException) {
+            $refusedRevisions++;
+        }
+    }
+    assert_same([2, 2], [$restorable, $refusedRevisions]);
+
+    // Copies keep the design, and a new entry may pick its layout.
+    assert_true(str_contains(json_encode($content->duplicate('blog', $id, $locked)['design']), 'own'));
+    assert_same($other['id'], $content->save('blog', ['title' => 'Picked', 'page_template' => $other['id']], $locked)['page_template']);
+    $content->save('blog', ['page_template' => $other['id']], $free, $id);
+
+    // An area its layout made flexible stays flexible.
+    assert_same('flexible', \CometCMS\Site\PageEditing::mode(['props' => ['editing' => 'flexible']], true));
+    // Without any website rule, content rights work as before.
+    assert_false(\CometCMS\Site\PageEditing::locked($token(['actions' => ['content.*'], 'resources' => ['*']]), \CometCMS\Workspaces\WorkspaceContext::active()));
+});
+
 test('managed page preview exposes shared field shortcuts only to the editor', function (): void {
     $site = comet_page_test_setup();
     $site->saveLayout('blog', 'detail', [comet_page_test_section('frame', [
