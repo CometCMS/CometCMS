@@ -79,7 +79,10 @@
           <Icon icon="mdi:redo" class="h-[18px] w-[18px]" />
           <span class="sr-only">{{ t("site.builder.redo") }}</span>
         </button>
-        <BuilderHelpMenu @guide="guideOpen = true" @reset-layout="panelLayout.reset()" />
+        <button type="button" class="topbar-action" aria-haspopup="dialog" :title="`${t('site.builder.help')} (?)`" @click="guideOpen = true">
+          <Icon icon="mdi:help-circle-outline" class="h-[18px] w-[18px]" />
+          <span class="sr-only">{{ t("site.builder.help") }}</span>
+        </button>
         <span class="topbar-divider" aria-hidden="true"></span>
 
         <span
@@ -317,7 +320,7 @@
     <BuilderContextMenu :device="device" />
 
     <BuilderGuide v-model="guideOpen" />
-    <BuilderSettings v-model="settingsOpen" />
+    <BuilderSettings v-model="settingsOpen" @reset-layout="panelLayout.reset()" />
     <ConfirmModal
       v-model="overwriteOpen"
       :title="t('site.builder.saveMyLayout')"
@@ -413,7 +416,6 @@ import BuilderHistory from "../components/site/builder/BuilderHistory.vue";
 import CustomCssPanel from "../components/site/builder/CustomCssPanel.vue";
 import SiteDesignPanel from "../components/site/builder/SiteDesignPanel.vue";
 import BuilderGuide from "../components/site/builder/BuilderGuide.vue";
-import BuilderHelpMenu from "../components/site/builder/BuilderHelpMenu.vue";
 import BuilderSettings from "../components/site/builder/BuilderSettings.vue";
 import BuilderOverview from "../components/site/builder/BuilderOverview.vue";
 import BuilderTemplateMenu from "../components/site/builder/BuilderTemplateMenu.vue";

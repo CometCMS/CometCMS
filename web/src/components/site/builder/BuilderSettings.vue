@@ -21,6 +21,14 @@
         @update:model-value="savePreferences({ show_parent_outlines: $event })"
       />
     </div>
+    <div class="mt-5 flex items-start justify-between gap-4 border-t border-slate-100 pt-5">
+      <div>
+        <p class="text-sm font-medium text-slate-900">{{ t('site.builder.settings.panelLayout') }}</p>
+        <p class="mt-1 text-xs text-slate-500">{{ t('site.builder.settings.panelLayoutHint') }}</p>
+        <p role="status" class="text-xs font-medium text-green-700" :class="{ 'mt-1': layoutReset }">{{ layoutReset ? t('site.builder.settings.panelLayoutDone') : '' }}</p>
+      </div>
+      <button type="button" class="btn-secondary btn-sm shrink-0" @click="resetLayout">{{ t('site.builder.resetLayout') }}</button>
+    </div>
     <p v-if="error" role="alert" class="mt-4 text-sm text-red-600">{{ error }}</p>
     <template #footer="{ close }">
       <div class="mr-auto flex items-center gap-3">
@@ -33,15 +41,15 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import AppDialog from '../../AppDialog.vue'
 import ToggleSwitch from '../../ToggleSwitch.vue'
 import { api } from '../../../api/index.js'
 import { useAuthStore } from '../../../stores/auth.js'
 import { useI18n } from '../../../i18n/index.js'
 
-defineProps({ modelValue: { type: Boolean, required: true } })
-defineEmits(['update:modelValue'])
+const props = defineProps({ modelValue: { type: Boolean, required: true } })
+const emit = defineEmits(['update:modelValue', 'reset-layout'])
 const auth = useAuthStore()
 const { t } = useI18n()
 const id = `builder-settings-${useId()}`
@@ -49,11 +57,18 @@ const saving = ref(false)
 const resetting = ref(false)
 const error = ref('')
 const firstSetting = ref(null)
+const layoutReset = ref(false)
+watch(() => props.modelValue, () => { layoutReset.value = false })
 // The server owns the defaults; every declared preference participates in reset.
 const defaults = computed(() => auth.user?.builder_preferences_defaults ?? {})
 const hasOverrides = computed(() => Object.entries(defaults.value).some(([key, value]) =>
   JSON.stringify(auth.user?.builder_preferences?.[key] ?? value) !== JSON.stringify(value),
 ))
+
+function resetLayout() {
+  emit('reset-layout')
+  layoutReset.value = true
+}
 
 async function resetPreferences() {
   resetting.value = true

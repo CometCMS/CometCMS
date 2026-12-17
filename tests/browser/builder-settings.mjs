@@ -164,8 +164,43 @@ foreach (['settings-admin', 'other-admin'] as $id) {
   await page.reload();
   await cog.click();
   assert.equal(await toggle.getAttribute('aria-checked'), 'false', 'Other users have their own preferences');
+  // Panel layout reset lives in the settings.
+  await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+  const panelState = () => page.evaluate(() => JSON.parse(localStorage.getItem('cometcms-builder-panels-v3') ?? '{}'));
+  assert.equal((await panelState()).add.open, false, 'Selecting an element replaced the Add panel with the Inspector');
+  await cog.click();
+  await dialog.getByRole('button', { name: 'Reset panel layout', exact: true }).click();
+  await dialog.getByText('Panel layout has been reset.', { exact: true }).waitFor();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('cometcms-builder-panels-v3')).add.open === true);
+  assert.equal((await panelState()).add.mode, 'left');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/settings.png` });
+  await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+  // The help button opens the guide directly; it shows one topic at a time.
+  const help = page.getByRole('button', { name: 'Builder guide', exact: true }).first();
+  await help.click();
+  const guide = page.getByRole('dialog', { name: 'How the Page Builder works', exact: true });
+  const topics = guide.getByRole('navigation', { name: 'Guide topics', exact: true });
+  await guide.getByRole('heading', { name: 'Add elements', exact: true }).waitFor();
+  assert.equal(await guide.locator('video').count(), 1);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/guide.png` });
+  await guide.getByRole('button', { name: 'Next', exact: true }).click();
+  await guide.getByRole('heading', { name: 'Select and adjust', exact: true }).waitFor();
+  await topics.getByRole('button', { name: 'Page structure', exact: true }).click();
+  await guide.getByRole('heading', { name: 'Page structure', exact: true }).waitFor();
+  assert.equal(await guide.locator('video').count(), 0);
+  await topics.getByRole('button', { name: 'Keyboard shortcuts', exact: true }).click();
+  assert.equal(await topics.locator('[aria-current]').innerText(), 'Keyboard shortcuts');
+  assert.equal(await guide.getByRole('button', { name: 'Next', exact: true }).count(), 0, 'The last topic offers Close instead of Next');
+  if (process.env.SHOTS) {
+    await page.setViewportSize({ width: 420, height: 800 });
+    await page.screenshot({ path: `${process.env.SHOTS}/guide-mobile.png` });
+    await page.setViewportSize({ width: 1600, height: 1000 });
+  }
+  await page.keyboard.press('Escape');
+  await guide.waitFor({ state: 'hidden' });
+  assert.equal(await help.evaluate(el => el === document.activeElement), true, 'Closing the guide restores focus to the help button');
   assert.deepEqual(errors, []);
-  console.log('Builder settings browser checks passed (bottom cog, legacy default, hierarchy, selection, persistence, reset and future defaults, save/reset failures, keyboard focus, user isolation).');
+  console.log('Builder settings browser checks passed (bottom cog, legacy default, hierarchy, selection, persistence, reset and future defaults, save/reset failures, keyboard focus, user isolation, panel layout reset, guide topics).');
 } finally {
   await browser?.close();
   if (php) await new Promise(resolve => { php.once('exit', resolve); if (!php.kill('SIGTERM')) resolve(); });
