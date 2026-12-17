@@ -118,7 +118,7 @@
       <summary class="cursor-pointer font-medium">{{ t("site.page.unplaced") }}</summary>
       <div v-for="field in otherContent" :key="field.key" class="mt-2 flex items-center gap-3">
         {{ field.label }}
-        <button v-if="!builder.constrained.value && !builder.translating.value" type="button" class="btn-secondary btn-sm" :disabled="saving || switching" @click="copySections(field)">
+        <button v-if="!builder.structureFixed.value && !builder.translating.value" type="button" class="btn-secondary btn-sm" :disabled="saving || switching" @click="copySections(field)">
           {{ t("site.page.copyHere") }}
         </button>
       </div>
@@ -574,7 +574,7 @@ const panels = computed(() => [
   { value: "inspector", label: t("site.builder.inspector"), icon: "mdi:tune-variant" },
   { value: "outline", label: t("site.builder.outline"), icon: "mdi:file-tree-outline" },
   ...(hasEntryFields.value ? [{ value: "fields", label: t("site.builder.entryFields"), icon: "mdi:file-document-edit-outline", dirty: entryFields.isDirty.value }] : []),
-  ...(canDesign.value && !builder.constrained.value ? [
+  ...(canDesign.value && !builder.structureFixed.value ? [
     { value: "design", label: t("site.builder.designSettings"), icon: "mdi:palette-outline", dirty: themeDirty.value && !cssOnlyDirty.value },
     { value: "css", label: t("site.theme.customCss"), icon: "mdi:language-css3", dirty: cssDirty.value },
   ] : []),
@@ -1280,7 +1280,6 @@ async function load(next = requested) {
     }
     builder.pageEditing.value = target === "page" ? data.editing ?? "freeform" : "freeform";
     builder.structureLocked.value = target === "page" && !!data.structure_locked;
-    builder.styling.value = target === "page" && !!data.can_style;
     starter.value = target === "page" && data.content_mode === "starter";
     if (target === "page") {
       pageLayouts.value = data.page_layouts ?? [];

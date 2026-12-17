@@ -57,6 +57,26 @@ export function isStructure(kind) {
 
 export const COMPONENT = 'component'
 
+/** Containers and component instances: what stays in place where only elements may change (see PageEditing::containers()). */
+export function isContainer(node) {
+  return !!node && (isStructure(node.kind) || node.kind === COMPONENT)
+}
+
+/** Whether a container is among `nodes` or inside them; a list's card belongs to the list. */
+export function holdsContainer(nodes) {
+  return nodes.some((node) => isContainer(node) || (node.kind !== 'collection' && holdsContainer(node.children ?? [])))
+}
+
+/** The last column elements can join, outside component instances and list cards. */
+export function lastColumn(nodes) {
+  for (const node of [...nodes].reverse()) {
+    if ([COMPONENT, 'collection'].includes(node.kind)) continue
+    const column = node.kind === 'column' ? node : lastColumn(node.children ?? [])
+    if (column) return column
+  }
+  return null
+}
+
 /** Where an entry's own page content goes in a detail layout (see LayoutSchema::PAGE_CONTENT). */
 export const PAGE_CONTENT = 'page_content'
 

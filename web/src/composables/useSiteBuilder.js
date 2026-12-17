@@ -26,10 +26,13 @@ import {
   effectiveSpan,
   fillAllAreas,
   findNode,
+  holdsContainer,
   insertNode,
   instanceNode,
+  isContainer,
   isInsideTemplate,
   isStructure,
+  lastColumn,
   locate,
   placementKind,
   removeNode,
@@ -109,9 +112,11 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   const pageEditing = ref('freeform')
   /** The user's role fixes the page's structure, whatever its layout allows. */
   const structureLocked = ref(false)
-  /** A page with a fixed structure may still be styled. */
-  const styling = ref(false)
-  const constrained = computed(() => pageEditing.value !== 'freeform')
+  /** Elements may be added, removed and styled, but containers stay as they are. */
+  const elementsOnly = computed(() => pageEditing.value === 'elements')
+  /** Only content may change, and on flexible pages the reusable sections. */
+  const constrained = computed(() => ['structured', 'flexible'].includes(pageEditing.value))
+  const structureFixed = computed(() => constrained.value || elementsOnly.value)
   const flexible = computed(() => pageEditing.value === 'flexible')
   const isPageSection = (id) => flexible.value && nodes.value.some(node => node.id === id)
 
@@ -409,7 +414,13 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
     if (constrained.value) return !isPageSection(id)
     if (rootKind.value && nodes.value[0]?.id === id) return true
     const node = id ? findNode(nodes.value, id) : null
+    if (elementsOnly.value && node && holdsContainer([node])) return true
     return node?.kind === AREA_CONTENT && !isRemovedArea(node)
+  }
+
+  /** A container on a page where only elements change: styled, but not rebuilt. */
+  function isFixedContainer(node) {
+    return elementsOnly.value && isContainer(node)
   }
 
   /** The component an instance's area content belongs to. */
@@ -439,13 +450,15 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   }
 
   /**
-   * Whether a resolved drop may happen: nothing joins a locked root, and
+   * Whether a resolved drop may happen: nothing joins a locked root, no
+   * container joins a page that only takes elements, and
    * area content stays with its instance. Page content, content areas and
    * the modal's site content go neither into page content, area content,
    * cards or item templates nor twice into one tree (page content: per field).
    */
   function placeable(result) {
     if (!result || (rootKind.value && result.parentId === null) || result.node.kind === AREA_CONTENT) return false
+    if (elementsOnly.value && holdsContainer([result.node])) return false
     const places = []
     const slots = []
     let areas = false
@@ -566,10 +579,11 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
     return Array.isArray(value) ? value.length === 0 : value === fallback
   }
 
-  /** Whether the key changes how the node looks and may be edited: always on free pages, else where styling is allowed. */
+  /** Whether the key changes how the node looks and may be edited. Fixed containers keep the props that shape them. */
   function canStyle(node, group, key) {
-    if (!constrained.value) return true
-    return styling.value && !!node && (group === 'style' || !!spec.value?.kinds?.[node.kind]?.props?.[key]?.styling)
+    if (constrained.value) return false
+    if (!isFixedContainer(node)) return true
+    return (group === 'style' || !!spec.value?.kinds?.[node.kind]?.props?.[key]?.styling)
   }
 
   function updateValue(id, group, key, value) {
@@ -706,6 +720,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
     if (constrained.value) return false
     if (translating.value) return false
     const node = findNode(nodes.value, id)
+    if (isFixedContainer(node)) return false
     // Area content is named after its component's area.
     if (!node || node.kind === AREA_CONTENT || typeof value !== 'string') return
     const name = Array.from(value.replace(/[\r\n]/g, ' ')).slice(0, spec.value?.max_node_name_length ?? 120).join('').trim()
@@ -724,7 +739,11 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
       current = current.children[Math.min(current.children.length, Math.max(1, current.props.initial_tab || 1)) - 1]
     }
     const inside = isDropContainer(current)
-    return resolveDrop(spec.value, nodes.value, node, current ? current.id : null, inside ? 'inside' : 'after', dropOptions)
+    const result = resolveDrop(spec.value, nodes.value, node, current ? current.id : null, inside ? 'inside' : 'after', dropOptions)
+    if (!elementsOnly.value || holdsContainer([node]) || (result && !holdsContainer([result.node]))) return result
+    // It would need a new container here: use the last column of the selection or page instead.
+    const column = lastColumn(current ? [current] : []) ?? lastColumn(nodes.value)
+    return column && resolveDrop(spec.value, nodes.value, node, column.id, 'inside', dropOptions)
   }
 
   /** Insert a new node near `targetId` (default: the selection), or at the end. */
@@ -868,7 +887,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Rearrange the columns around `id` into `spans`, or stack them with 'stacked'. */
   function setColumns(id, layout) {
-    if (constrained.value) return false
+    if (structureFixed.value) return false
     if (translating.value) return false
     mutate((tree) => {
       const node = findNode(tree, id)
@@ -894,7 +913,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Insert an empty one-column section after the section that contains `id`. */
   function addSectionAfter(id) {
-    if (constrained.value) return false
+    if (structureFixed.value) return false
     if (translating.value) return false
     if (rootKind.value) return
     const section = id ? [...ancestors(nodes.value, id), findNode(nodes.value, id)].find((node) => node?.kind === 'section') : null
@@ -991,6 +1010,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   }
 
   function canInsertComponent(component) {
+    if (elementsOnly.value) return false
     if (constrained.value) return flexible.value && component.root === 'section'
     // Components fit every type; a field the shown entry lacks just stays empty.
     return component.id !== componentId.value
@@ -1251,7 +1271,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
 
   /** Replace an instance with an editable copy of its component, with what it shows in each content area in place. */
   async function detach(id) {
-    if (constrained.value) return false
+    if (structureFixed.value) return false
     if (translating.value) return false
     const node = findNode(nodes.value, id)
     if (node?.kind !== COMPONENT || !componentApi.load) return false
@@ -1390,7 +1410,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
     replaceWithInstance, convertToComponent, detach, editComponent,
     componentTrees, loadComponentTree, isEditable, toggleEditable, instanceFields, hasInstanceValue, setInstanceValue, resetInstanceValue,
     fieldDialog, canMakeField, convertToField,
-    pageEditing, structureLocked, styling, constrained, flexible, pageFields, placedPageFields, freePageFields, canAddPageField, setUpPageArea, choosePageArea, renamePageField, pageFieldError, holdsPageContent,
+    pageEditing, structureLocked, constrained, structureFixed, elementsOnly, isFixedContainer, flexible, pageFields, placedPageFields, freePageFields, canAddPageField, setUpPageArea, choosePageArea, renamePageField, pageFieldError, holdsPageContent,
   }
 
   provide(KEY, api)

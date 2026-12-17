@@ -100,7 +100,7 @@ const quick = computed(() => {
   if (allowedStyle.includes("align") && !list.some(([group, key]) => group === "style" && key === "align")) {
     list.push(["style", "align"]);
   }
-  return list.filter(([group, key]) => (group === "style" ? allowedStyle.includes(key) : key in (builder.spec.value?.kinds?.[kind]?.props ?? {})));
+  return list.filter(([group, key]) => builder.canStyle(node.value, group, key) && (group === "style" ? allowedStyle.includes(key) : key in (builder.spec.value?.kinds?.[kind]?.props ?? {})));
 });
 
 const actions = computed(() => {
@@ -134,16 +134,16 @@ const actions = computed(() => {
       builder.canMakeField(current) && { key: "makeField", icon: "mdi:database-plus-outline", label: t("site.field.convert"), action: () => { builder.fieldDialog.value = { id: current.id }; } },
       builder.canConvert(current) && { key: "saveComponent", icon: "mdi:puzzle-plus-outline", label: t("site.component.save"), action: () => { builder.componentDialog.value = { id: current.id }; } },
       instance && builder.canEditComponents && builder.componentOf(current) && { key: "editComponent", icon: "mdi:puzzle-edit-outline", label: t("site.component.edit"), action: () => builder.editComponent(current.props.component) },
-      instance && builder.componentOf(current) && { key: "detach", icon: "mdi:link-variant-off", label: t("site.component.detach"), action: () => builder.detach(current.id) },
+      instance && !builder.structureFixed.value && builder.componentOf(current) && { key: "detach", icon: "mdi:link-variant-off", label: t("site.component.detach"), action: () => builder.detach(current.id) },
     ],
     [
-      structure && (current.kind !== "section" || !current.children.length || singleGrid(current)) && {
+      structure && !builder.structureFixed.value && (current.kind !== "section" || !current.children.length || singleGrid(current)) && {
         key: "addColumn",
         icon: stacked ? "mdi:table-row-plus-after" : "mdi:table-column-plus-after",
         label: t(stacked ? "site.menu.addRow" : "site.menu.addColumn"),
         action: () => builder.addColumn(current.id),
       },
-      !builder.rootKind.value && { key: "addSection", icon: "mdi:card-plus-outline", label: t("site.menu.addSection"), action: () => builder.addSectionAfter(current.id) },
+      !builder.rootKind.value && !builder.structureFixed.value && { key: "addSection", icon: "mdi:card-plus-outline", label: t("site.menu.addSection"), action: () => builder.addSectionAfter(current.id) },
     ],
     [
       !locked && { key: "delete", icon: "mdi:trash-can-outline", label: t("common.delete"), shortcut: "Del", danger: true, action: () => builder.remove(current.id) },

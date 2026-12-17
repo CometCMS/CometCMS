@@ -117,7 +117,7 @@
       </button>
     </div>
 
-    <div v-if="!isInstance && (!builder.constrained.value || builder.styling.value)" class="mx-3 mb-1 flex shrink-0 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1" role="tablist">
+    <div v-if="!isInstance && !builder.constrained.value" class="mx-3 mb-1 flex shrink-0 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1" role="tablist">
       <button
         v-for="option in inspectorTabs"
         :key="option.value"
@@ -138,13 +138,13 @@
         <Icon :icon="DEVICE_ICONS[builder.device.value]" class="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{{ t(`site.override.deviceHint.${builder.device.value}`) }}</span>
       </p>
-      <button v-if="grid && (!builder.constrained.value || builder.styling.value)" type="button" class="btn-secondary btn-sm" @click="builder.select(grid.id)">
+      <button v-if="grid && !builder.constrained.value" type="button" class="btn-secondary btn-sm" @click="builder.select(grid.id)">
         <Icon icon="mdi:view-grid-outline" class="mr-1 h-4 w-4" />{{ t('site.builder.editGrid') }}
       </button>
       <template v-if="isInstance">
         <div class="rounded-lg bg-slate-50 px-3 py-3 text-xs text-slate-600 ring-1 ring-slate-200">
           <p v-if="!component" class="text-amber-800">{{ t("site.component.missingHint") }}</p>
-          <div v-if="!builder.constrained.value" class="mt-3 flex flex-wrap gap-2">
+          <div v-if="!builder.structureFixed.value" class="mt-3 flex flex-wrap gap-2">
             <button v-if="component && builder.canEditComponents" type="button" class="btn-primary btn-sm" @click="builder.editComponent(component.id)">
               <Icon icon="mdi:puzzle-edit-outline" class="mr-1 h-4 w-4" />{{ t("site.component.edit") }}
             </button>
@@ -154,7 +154,7 @@
           </div>
         </div>
         <BuilderControl
-          v-for="key in visibleProps"
+          v-for="key in builder.structureFixed.value ? [] : visibleProps"
           :key="`${node.id}-p-${key}`"
           :node="node"
           :name="key"
@@ -214,8 +214,8 @@
         </div>
       </template>
 
-      <template v-else-if="builder.constrained.value && !(builder.styling.value && tab === 'style')">
-        <p class="text-xs text-slate-500">{{ t(builder.styling.value ? 'site.page.lockedHint' : 'site.page.' + builder.pageEditing.value + 'Hint') }}</p>
+      <template v-else-if="builder.constrained.value || (tab === 'content' && builder.isFixedContainer(node))">
+        <p class="text-xs text-slate-500">{{ t(fixedHint) }}</p>
         <BuilderControl v-for="key in visibleProps.filter(key => propSpec[key]?.localized)" :key="node.id + key" :node="node" :name="key" :def="propSpec[key]" :value="node.props[key]" :variants="false" @update="builder.updateValue(node.id, 'props', key, $event)" />
       </template>
       <template v-else-if="tab === 'content'">
@@ -599,6 +599,11 @@ function areaCount(content) {
 const areaInstance = computed(() => (node.value?.kind === "area_content" ? locate(builder.nodes.value, node.value.id)?.parent ?? null : null));
 /** In a component, each content prop can be left for every placement to set. */
 const canMarkEditable = computed(() => !!builder.componentId.value && !!node.value && ![COMPONENT, "page_content", "component_area", "area_content"].includes(node.value.kind));
+/** Why most settings are missing: the user's role or the layout's editing mode. */
+const fixedHint = computed(() => {
+  if (builder.elementsOnly.value) return "site.page.lockedHint";
+  return builder.structureLocked.value && builder.pageEditing.value === "structured" ? "site.page.contentHint" : `site.page.${builder.pageEditing.value}Hint`;
+});
 const locked = computed(() => builder.translating?.value || (!!node.value && builder.isLockedRoot(node.value.id)));
 const nodePath = useBuilderBreadcrumbs(builder);
 const fieldConfig = computed(() => (node.value?.kind === "field" ? builder.fieldConfig(node.value) : null));

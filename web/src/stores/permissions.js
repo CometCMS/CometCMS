@@ -3,7 +3,8 @@ export const IMPLIED_BY = {
   'site.pages': 'site.manage',
   'site.layouts': 'site.manage',
   'site.design': 'site.manage',
-  'site.structure': 'site.pages',
+  'site.elements': 'site.pages',
+  'site.structure': 'site.elements',
 }
 
 export function allowsPermission(grants = [], action, resource = null) {

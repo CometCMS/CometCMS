@@ -20,7 +20,7 @@ export const areas = {
 export const scoped = ["content", "schema", "media"];
 // Editing pages is content work, so it has a row of its own next to content,
 // although its actions belong to the website permissions.
-const BUILDER_ACTIONS = ["site.pages", "site.structure"];
+const BUILDER_ACTIONS = ["site.pages", "site.elements", "site.structure"];
 export function domainOf(action) {
   return BUILDER_ACTIONS.includes(action) ? "builder" : action.split(".")[0];
 }
@@ -57,7 +57,12 @@ export function levels(domain) {
     presets.publish = [...presets.edit, "content.publish"];
   }
   if (domain === "builder")
-    return { ...presets, pageContent: ["site.pages"], pages: all };
+    return {
+      ...presets,
+      basicContent: ["site.pages"],
+      pageContent: ["site.pages", "site.elements"],
+      pages: all,
+    };
   if (domain === "media") presets.upload = [...read, "media.upload"];
   if (["schema", "media", "users", "roles"].includes(domain))
     presets.edit = all.filter((a) => !a.endsWith(".delete"));

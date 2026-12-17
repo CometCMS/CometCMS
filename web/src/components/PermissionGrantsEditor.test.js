@@ -130,15 +130,23 @@ describe("permission editor", () => {
       access(setAction(pages, "builder", "*", "site.structure", false), "builder", "*")
         .level,
     ).toBe("pageContent");
+    const basic = setLevel(locked, "builder", "*", "basicContent");
+    expect(access(basic, "builder", "*").level).toBe("basicContent");
+    expect(setLevel(basic, "builder", "*", "pageContent")).toEqual(locked);
+    expect(
+      access(setAction(pages, "builder", "*", "site.elements", false), "builder", "*")
+        .level,
+    ).toBe("basicContent");
   });
   it("offers page editing under content, apart from the website", async () => {
     const html = await renderToString(
       createSSRApp(PermissionGrantsEditor, { modelValue: [] }),
     );
     expect(html).toContain("Page builder");
-    expect(html).toContain("Content &amp; style");
+    expect(html).toContain("Basic content");
     expect(Object.keys(levels("builder"))).toEqual([
       "none",
+      "basicContent",
       "pageContent",
       "pages",
     ]);
@@ -146,7 +154,7 @@ describe("permission editor", () => {
     // Managing the website includes it, until it is restricted on its own.
     const site = setLevel([], "site", "*", "full");
     expect(summary(site, "builder")).toBe("pages");
-    for (const level of ["none", "pageContent"]) {
+    for (const level of ["none", "basicContent", "pageContent"]) {
       const restricted = setLevel(site, "builder", "*", level);
       expect(summary(restricted, "builder")).toBe(level);
       expect(summary(restricted, "site")).toBe("full");

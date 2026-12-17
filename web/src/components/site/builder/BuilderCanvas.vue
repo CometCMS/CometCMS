@@ -679,7 +679,7 @@ function prepare(document) {
 
   doc.querySelectorAll('[data-drop-root], [data-kind="tab"]').forEach((element) => {
     const body = element.matches(".c-view-page-edit .c-page-content[data-drop-root]");
-    const editable = body && !builder.translating.value && builder.pageEditing.value !== "structured";
+    const editable = body && !builder.translating.value && !["structured", "elements"].includes(builder.pageEditing.value);
     element.toggleAttribute("data-add-content", editable);
     element.setAttribute("data-empty-label", t(editable ? "site.page.addContent" : body ? "site.page.title" : "site.builder.dropHere"));
   });
@@ -1179,7 +1179,7 @@ function onDragStart(event) {
     ? element(builder.selectedId.value)
     : editorTarget(event.target);
   if (!el) return;
-  if (builder.constrained.value && builder.isLockedRoot(el.dataset.node)) { event.preventDefault(); return; }
+  if (builder.structureFixed.value && builder.isLockedRoot(el.dataset.node)) { event.preventDefault(); return; }
   showResizeEdge(null);
   builder.drag.value = { source: "move", id: el.dataset.node };
   event.dataTransfer.effectAllowed = "move";
@@ -1236,7 +1236,7 @@ function onPointerMove(event) {
     return;
   }
   if (resizing || moving || event.target === resizeHandle || moveHandle?.contains(event.target)) return;
-  showResizeEdge(builder.constrained.value || builder.drag.value ? null : resizableEdgeAt(event.target, event.clientX));
+  showResizeEdge(builder.structureFixed.value || builder.drag.value ? null : resizableEdgeAt(event.target, event.clientX));
 }
 
 function contentWidth(el) {

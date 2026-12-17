@@ -209,17 +209,18 @@ final class ContentRepository
         $site = new SiteRepository($this->workspace);
         $site->validateEntryUrls($site->settings(), $entry);
         $pageFields = array_filter($site->types()[$collection]['fields'] ?? [], static fn(array $field): bool => $field['type'] === 'page');
+        $access = PageEditing::access($user, $this->workspace);
         // Picking a layout is part of creating an entry; switching it later changes the page's layout.
-        if ($existing !== null && ($entry['page_template'] ?? '') !== ($existing['page_template'] ?? '') && PageEditing::locked($user, $this->workspace)) {
-            throw new ValidationException(['page_template' => PageEditing::LOCKED_MESSAGE]);
+        if ($existing !== null && ($entry['page_template'] ?? '') !== ($existing['page_template'] ?? '') && $access !== PageEditing::FULL) {
+            throw new ValidationException(['page_template' => $access === PageEditing::ELEMENTS ? PageEditing::ELEMENTS_MESSAGE : PageEditing::CONTENT_MESSAGE]);
         }
         $written = array_intersect_key($payload, $pageFields);
         if ($pageFields && ($existing === null || $written)) {
             $places = $this->pagePlaces($site, $collection, $entry);
-            if ($written && PageEditing::locked($user, $this->workspace)) {
+            if ($written && $access !== PageEditing::FULL) {
                 foreach (array_keys($written) as $field) {
                     if (($entry['values'][$field] ?? null) === ($existing['values'][$field] ?? null)) continue;
-                    PageEditing::validate($site, $field, $places[$field] ?? null, $existing[$field] ?? null, LayoutSchema::pageNodes($entry['values'][$field] ?? null), true);
+                    PageEditing::validate($site, $field, $places[$field] ?? null, $existing[$field] ?? null, LayoutSchema::pageNodes($entry['values'][$field] ?? null), $access);
                 }
             }
             foreach ($places as $field => $place) {
@@ -276,9 +277,10 @@ final class ContentRepository
             $entry = $this->stored($existing);
             $site = new SiteRepository($this->workspace);
             $place = $this->pagePlaces($site, $collection, $existing)[$field] ?? null;
-            if (PageEditing::locked($user, $this->workspace)) {
+            $access = PageEditing::access($user, $this->workspace);
+            if ($access !== PageEditing::FULL) {
                 // Going back to the layout's content would drop a structure made for this page.
-                PageEditing::validate($site, $field, $place, $existing[$field] ?? null, $nodes !== null ? LayoutSchema::normalize($nodes) : $place['children'] ?? [], true);
+                PageEditing::validate($site, $field, $place, $existing[$field] ?? null, $nodes !== null ? LayoutSchema::normalize($nodes) : $place['children'] ?? [], $access);
             } elseif ($place && $nodes !== null && $place['props']['editing'] !== 'freeform') {
                 PageEditing::validate($site, $field, $place, $existing[$field] ?? null, LayoutSchema::normalize($nodes));
             }
@@ -503,12 +505,13 @@ final class ContentRepository
         $site->validateEntryUrls($site->settings(), $entry);
         $changedPages = array_filter($this->types->find($collection)['fields'] ?? [], static fn(array $config, string $field): bool => ($config['type'] ?? '') === 'page'
             && ($entry['values'][$field] ?? null) !== ($current['values'][$field] ?? null), ARRAY_FILTER_USE_BOTH);
-        if ($changedPages && PageEditing::locked($user, $this->workspace)) {
+        $access = PageEditing::access($user, $this->workspace);
+        if ($changedPages && $access !== PageEditing::FULL) {
             $places = $this->pagePlaces($site, $collection, $current);
             foreach (array_keys($changedPages) as $field) {
                 $value = $entry['values'][$field] ?? null;
                 PageEditing::validate($site, $field, $places[$field] ?? null, $current[$field] ?? null,
-                    LayoutSchema::hasPageContent($value) ? LayoutSchema::pageNodes($value) : $places[$field]['children'] ?? [], true);
+                    LayoutSchema::hasPageContent($value) ? LayoutSchema::pageNodes($value) : $places[$field]['children'] ?? [], $access);
             }
         }
 

@@ -31,7 +31,7 @@ export const PERMISSION_ACTIONS = {
     'content.revisions.restore',
   ],
   media: ['media.read', 'media.upload', 'media.update', 'media.delete'],
-  site: ['site.manage', 'site.design', 'site.layouts', 'site.pages', 'site.structure'],
+  site: ['site.manage', 'site.design', 'site.layouts', 'site.pages', 'site.elements', 'site.structure'],
   users: [
     'users.read',
     'users.create',

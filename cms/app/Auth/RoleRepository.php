@@ -37,6 +37,7 @@ final class RoleRepository
                     'site.design',
                     'site.layouts',
                     'site.pages',
+                    'site.elements',
                     'site.structure',
                 ], 'resources' => ['*']],
                 ['effect' => 'allow', 'actions' => [

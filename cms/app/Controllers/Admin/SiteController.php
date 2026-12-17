@@ -571,7 +571,7 @@ final class SiteController extends BaseController
     public function page(string $type, string $id): never
     {
         [$schema, $entry, $field, $user] = $this->requirePage($type, $id, (string) ($_GET['field'] ?? ''), true);
-        $locked = PageEditing::locked($user, $this->site->workspace());
+        $access = PageEditing::access($user, $this->site->workspace());
         $context = $this->context();
         $places = LayoutSchema::pagePlaces($this->site->layout($type, 'detail', $this->entryTemplate($type, $entry)['id']));
         $place = $places[$field];
@@ -582,10 +582,9 @@ final class SiteController extends BaseController
             'page_fields' => array_keys($places),
             'page_template' => $entry['page_template'] ?? '',
             'page_layouts' => array_map(static fn(array $item): array => ['id' => $item['id'], 'name' => $item['name']], $this->site->templates($type, 'detail')),
-            'editing' => PageEditing::mode($place, $locked),
-            // This user may not change the page's structure or layout, but style it unless the layout fixes that.
-            'structure_locked' => $locked,
-            'can_style' => PageEditing::styling($place, $locked),
+            'editing' => PageEditing::mode($place, $access),
+            // This user may not change the page's containers or layout.
+            'structure_locked' => $access !== PageEditing::FULL,
             'content_mode' => $place['props']['content_mode'] ?? 'inherit',
             'nodes' => $customized ? LayoutSchema::pageNodes($value) : $this->defaultPage($type, $field, $entry),
             'revision' => (string) ($entry['revision'] ?? ''),

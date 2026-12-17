@@ -16,15 +16,16 @@ final class PermissionService
     /**
      * Narrower actions that a broader one also grants: managing the website
      * includes editing page content, layouts and the global design (theme and
-     * fonts) in the page builder. Editing page content includes changing its
-     * structure, unless that is denied. A deny grant on the
-     * narrower action still wins.
+     * fonts) in the page builder. Editing page content includes adding and
+     * styling elements, which includes changing the page's structure, unless
+     * one of these is denied. A deny grant on the narrower action still wins.
      */
     public const IMPLIED_BY = [
         'site.pages' => 'site.manage',
         'site.layouts' => 'site.manage',
         'site.design' => 'site.manage',
-        'site.structure' => 'site.pages',
+        'site.elements' => 'site.pages',
+        'site.structure' => 'site.elements',
     ];
 
     public function allows(array $principal, string $action, array $context = []): bool

@@ -16,6 +16,7 @@
         @keydown.esc.stop.prevent="search = ''"
       />
     </div>
+    <p v-if="builder.elementsOnly.value" class="text-xs text-slate-500">{{ t("site.page.elementsHint") }}</p>
 
     <BuilderGroup v-if="presets.length || layoutKinds.length" v-model:open="expanded.layout" :title="t('site.builder.layout')">
       <div class="grid grid-cols-2 gap-1.5">
@@ -115,7 +116,7 @@
       </GroupedList>
       <p v-if="fields.length === 0" class="px-1 text-xs text-slate-400">{{ t("site.builder.noFields") }}</p>
     </BuilderGroup>
-    <BuilderGroup v-if="components.length || !searchTerms.length" v-model:open="expanded.components" :title="t('site.component.group')" content-class="mt-2 space-y-1.5">
+    <BuilderGroup v-if="!builder.elementsOnly.value && (components.length || !searchTerms.length)" v-model:open="expanded.components" :title="t('site.component.group')" content-class="mt-2 space-y-1.5">
       <PaletteItem
         v-for="component in components"
         :key="component.id"
@@ -176,8 +177,8 @@ function matches(...values) {
   return searchTerms.value.every((term) => text.includes(term));
 }
 
-// The modal panel holds rows and elements, never sections.
-const presets = computed(() => builder.rootKind.value === MODAL ? [] : PRESETS.filter((preset) => matches(
+// The modal panel holds rows and elements, never sections; some pages take only elements.
+const presets = computed(() => builder.elementsOnly.value || builder.rootKind.value === MODAL ? [] : PRESETS.filter((preset) => matches(
   t("site.builder.layout"), builder.kindLabel("section"), "section",
   t("site.builder.columns", { count: preset.length }), t(`site.builder.preset.${preset.join("-")}`),
 )));
@@ -189,7 +190,7 @@ function kindHint(kind) {
   const text = t(key);
   return text === key ? "" : text;
 }
-const layoutKinds = computed(() => ["row", "column"].filter((kind) => matches(
+const layoutKinds = computed(() => (builder.elementsOnly.value ? [] : ["row", "column"]).filter((kind) => matches(
   t("site.builder.layout"), builder.kindLabel(kind), kind,
 )));
 
@@ -221,7 +222,7 @@ const elementItems = computed(() => paletteItems.value.filter((item) => !item.gr
  * starts with the background behind it, ready for rows and columns. Panels of the
  * modal template hold no sections, and deprecated backgrounds are not offered.
  */
-const effectItems = computed(() => (builder.rootKind.value === MODAL ? [] : builder.spec.value?.backgrounds ?? []).flatMap((kind) => {
+const effectItems = computed(() => (builder.elementsOnly.value || builder.rootKind.value === MODAL ? [] : builder.spec.value?.backgrounds ?? []).flatMap((kind) => {
   const own = builder.spec.value?.kinds?.[kind] ?? {};
   if (typeof own.deprecated === "string") return [];
   const keywords = extensionText(own, "keywords", locale.value) ?? [];
@@ -247,7 +248,7 @@ const categories = computed(() => {
   return [...groups.values()];
 });
 
-const components = computed(() => [...builder.components.value]
+const components = computed(() => (builder.elementsOnly.value ? [] : [...builder.components.value])
   .filter((component) => matches(t('site.component.group'), component.name, builder.kindLabel(component.root)))
   .sort((a, b) => a.name.localeCompare(b.name)));
 

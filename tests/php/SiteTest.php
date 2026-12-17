@@ -1076,6 +1076,12 @@ test('managing the website implies editing page content and layouts, which stay 
     assert_same(null, $permissions->firstUncovered($locked, [['actions' => ['site.pages'], 'resources' => ['*']], $lock]));
     assert_same(null, $permissions->firstUncovered($manager, [['actions' => ['site.pages'], 'resources' => ['site:*']]]));
 
+    $basic = $token([['actions' => ['site.pages'], 'resources' => ['*']], ['effect' => 'deny', 'actions' => ['site.elements'], 'resources' => ['*']]]);
+    assert_true($permissions->allows($locked, 'site.elements', $site));
+    assert_true($permissions->allows($basic, 'site.pages', $site));
+    assert_false($permissions->allows($basic, 'site.elements', $site));
+    assert_false($permissions->allows($basic, 'site.structure', $site), 'Changing the structure needs the elements.');
+
     $design = $token([['actions' => ['site.design'], 'resources' => ['*']]]);
     assert_true($permissions->allows($design, 'site.design', $site));
     assert_false($permissions->allows($design, 'site.layouts', $site));

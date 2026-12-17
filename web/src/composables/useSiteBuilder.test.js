@@ -1187,29 +1187,72 @@ describe('page editing modes', () => {
     expect(builder.isDirty.value).toBe(false)
   })
 
-  it('lets a role with a locked structure style elements, also per device', async () => {
+  it('lets a role with locked containers change and style the elements in them', async () => {
     const builder = await builderFixture()
-    const kind = builder.spec.value.kinds.text
-    kind.props.size = {}
-    kind.props.shape = { styling: true }
-    kind.responsive = { style: ['padding_top'], props: [] }
-    builder.pageEditing.value = 'structured'
-    builder.styling.value = true
+    const kinds = builder.spec.value.kinds
+    kinds.text.props.size = { default: '' }
+    kinds.text.responsive = { style: ['padding_top'], props: [] }
+    kinds.section.props = { divider_top: { default: '', styling: true }, vertical_align: { default: '' } }
+    kinds.column.children.push('row', 'tabs', 'component')
+    kinds.tabs = { props: {}, children: ['tab'] }
+    kinds.tab = { props: {}, children: ['text', 'row'] }
+    kinds.component = { props: {}, children: [] }
+    builder.pageEditing.value = 'elements'
     const section = builder.nodes.value[0]
-    const text = section.children[0].children[0].children[0]
+    const column = section.children[0].children[0]
+    const text = column.children[0]
+
     builder.editValue(text.id, 'style', 'padding_top', 'lg')
-    builder.editValue(text.id, 'props', 'shape', 'circle')
     builder.editValue(text.id, 'props', 'size', 'lg')
-    expect(text.style.padding_top).toBe('lg')
-    expect(text.props.shape).toBe('circle')
-    expect(text.props.size).not.toBe('lg')
+    expect([text.style.padding_top, text.props.size]).toEqual(['lg', 'lg'])
     builder.device.value = 'mobile'
     builder.editValues(text.id, 'style', { padding_top: 'sm' })
     expect(text.responsive.mobile.style.padding_top).toBe('sm')
-    builder.resetOverride(text.id, 'responsive', 'mobile', 'style', 'padding_top')
-    expect(text.responsive).toBeUndefined()
-    builder.remove(section.id)
-    expect(builder.nodes.value).toHaveLength(1)
+    builder.device.value = 'desktop'
+
+    // Added next to the selection, or in the last column where a new container would be needed.
+    const heading = builder.make('heading')
+    expect(builder.insert(heading, text.id)).toBe(true)
+    expect(column.children[1].id).toBe(heading.id)
+    const last = builder.make('heading')
+    expect(builder.insert(last, null)).toBe(true)
+    expect(column.children.at(-1).id).toBe(last.id)
+    builder.duplicate(last.id)
+    builder.shift(heading.id, -1)
+    expect(column.children[0].id).toBe(heading.id)
+    builder.remove(heading.id)
+    expect(findNode(builder.nodes.value, heading.id)).toBeNull()
+
+    // Containers are only styled.
+    builder.editValue(section.id, 'style', 'padding_top', 'lg')
+    builder.editValue(section.id, 'props', 'divider_top', 'wave')
+    builder.editValue(section.id, 'props', 'vertical_align', 'center')
+    expect([section.style.padding_top, section.props.divider_top]).toEqual(['lg', 'wave'])
+    expect(section.props.vertical_align).not.toBe('center')
+    const before = JSON.stringify(builder.nodes.value)
+    for (const id of [section.id, section.children[0].id, column.id]) {
+      builder.remove(id)
+      builder.duplicate(id)
+      builder.shift(id, 1)
+      builder.renameNode(id, 'Name')
+      builder.setColumns(id, [6, 6])
+      builder.addSectionAfter(id)
+    }
+    for (const node of [sectionPreset(builder.spec.value, [12]), builder.make('row'), builder.make('component', { component: 'a', root: 'section' })]) {
+      expect(builder.insert(node, column.id)).toBe(false)
+    }
+    builder.copy(section.id)
+    expect(builder.paste(column.id)).toBe(false)
+    builder.drag.value = { source: 'move', id: text.id }
+    expect(builder.dropAt(null, 'inside')).toBe(false)
+    expect(builder.canInsertComponent({ id: 'a', root: 'section' })).toBe(false)
+    expect(JSON.stringify(builder.nodes.value)).toBe(before)
+
+    // Elements holding containers stay too.
+    const tabs = builder.make('tabs', {}, {}, [builder.make('tab', {}, {}, [builder.make('row')])])
+    findNode(builder.nodes.value, column.id).children.push(tabs)
+    builder.remove(tabs.id)
+    expect(findNode(builder.nodes.value, tabs.id)).not.toBeNull()
   })
 
   it('lets flexible pages place and reorder reusable sections without changing their columns', async () => {

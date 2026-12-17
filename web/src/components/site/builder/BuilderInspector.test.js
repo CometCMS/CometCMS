@@ -157,20 +157,28 @@ describe('entry list inspector', () => {
   })
 })
 
-describe('style tab on pages with a fixed structure', () => {
-  it.each([[true, true], [false, false]])('is offered when styling is %s', async (styling, shown) => {
+describe('settings on pages with limited editing', () => {
+  async function inspect(pageEditing, kind) {
     const app = createSSRApp({ setup() {
       const builder = createSiteBuilder({ t })
-      builder.spec.value = { kinds: { heading: { props: { text: { localized: true }, level: {} } } } }
-      builder.load([{ id: 'element', kind: 'heading', props: {}, style: {}, children: [] }])
-      builder.pageEditing.value = 'structured'
-      builder.styling.value = styling
+      const props = { text: { localized: true }, level: {} }
+      builder.spec.value = { kinds: { heading: { props }, column: { props } } }
+      builder.load([{ id: 'element', kind, props: {}, style: {}, children: [] }])
+      builder.pageEditing.value = pageEditing
+      builder.structureLocked.value = true
       builder.select('element')
       return () => h(BuilderInspector)
     } })
     const html = await renderToString(app)
-    expect(html.includes('role="tablist"')).toBe(shown)
-    expect(html).toContain('data-control="text"')
-    expect(html).not.toContain('data-control="level"')
+    return { tabs: html.includes('role="tablist"'), text: html.includes('data-control="text"'), level: html.includes('data-control="level"') }
+  }
+
+  it('offers style and every setting of elements, but not what shapes a container', async () => {
+    expect(await inspect('elements', 'heading')).toEqual({ tabs: true, text: true, level: true })
+    expect(await inspect('elements', 'column')).toEqual({ tabs: true, text: true, level: false })
+  })
+
+  it('offers only content without the style tab for basic content', async () => {
+    expect(await inspect('structured', 'heading')).toEqual({ tabs: false, text: true, level: false })
   })
 })

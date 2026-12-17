@@ -71,7 +71,7 @@
         <span class="min-w-0 flex-1 truncate" :class="isSelected ? 'text-white/70' : 'text-slate-400'">{{ builder.nodeSummary(node) }}</span>
       </template>
 
-      <span v-if="!renaming && (!builder.constrained.value || !builder.isLockedRoot(node.id))" class="hidden shrink-0 items-center group-hover:flex group-focus-within:flex" :class="{ '!flex': isSelected }">
+      <span v-if="!renaming && (!builder.structureFixed.value || !builder.isLockedRoot(node.id))" class="hidden shrink-0 items-center group-hover:flex group-focus-within:flex" :class="{ '!flex': isSelected }">
         <template v-if="!isAreaContent">
           <button v-if="!builder.constrained.value" type="button" class="outline-action" :title="t('site.builder.rename')" :aria-label="t('site.builder.rename')" @click.stop="startRename">
             <Icon icon="mdi:pencil-outline" class="h-3.5 w-3.5" />
@@ -176,7 +176,7 @@ function openMenu(event) {
 }
 
 async function startRename() {
-  if (builder.constrained.value) return;
+  if (builder.constrained.value || builder.isFixedContainer(props.node)) return;
   builder.select(props.node.id);
   draftName.value = props.node.name ?? "";
   renaming.value = true;

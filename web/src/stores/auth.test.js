@@ -47,6 +47,10 @@ describe('website permissions', () => {
     const locked = [...pages, { effect: 'deny', actions: ['site.structure'], resources: ['*'] }]
     expect(allowsPermission(locked, 'site.pages')).toBe(true)
     expect(allowsPermission(locked, 'site.structure')).toBe(false)
+    expect(allowsPermission(locked, 'site.elements')).toBe(true)
+    const basic = [...pages, { effect: 'deny', actions: ['site.elements'], resources: ['*'] }]
+    expect(allowsPermission(basic, 'site.pages')).toBe(true)
+    expect(allowsPermission(basic, 'site.structure')).toBe(false)
 
     const denied = [...manage, { effect: 'deny', actions: ['site.layouts'], resources: ['*'] }]
     expect(allowsPermission(denied, 'site.layouts')).toBe(false)
