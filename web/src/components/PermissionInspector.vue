@@ -71,9 +71,11 @@
 </template>
 <script setup>
 import { ref, watch } from "vue";
+import { useI18n } from "../i18n/index.js";
 import { api, getActiveWorkspace } from "../api/index.js";
 import { label, describe } from "../composables/roleAccess.js";
 import { permissionActionLabel } from "../composables/permissionLabels.js";
+const { t } = useI18n();
 const props = defineProps({
   permissions: Array,
   workspace: { type: String, default: getActiveWorkspace },
