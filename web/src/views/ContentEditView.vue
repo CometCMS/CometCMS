@@ -261,12 +261,12 @@
           </div>
         </div>
 
-        <!-- The entry's page on the website: its own content, and the layout around it. -->
+        <!-- The entry's page on the website. Its layout is chosen in the publishing card. -->
         <section v-if="showsPage" class="page-card card space-y-4 p-4 sm:p-6">
           <div class="flex flex-wrap items-center gap-4">
             <div class="min-w-0 flex-1 basis-64">
               <h2 class="card-title">{{ t('site.page.title') }}</h2>
-              <p class="card-description">{{ t(canEditPage ? 'site.page.editHint' : hasNoArea ? 'site.page.noArea' : 'site.page.layoutOnlyHint') }}</p>
+              <p class="card-description">{{ t(canEditPage ? 'site.page.editHint' : 'site.page.noArea') }}</p>
             </div>
             <template v-if="canEditPage">
               <select v-if="pageAreas.length > 1" :value="activePageArea?.key" @change="selectedPageArea = $event.target.value" class="form-select rounded-lg border-slate-300 text-sm" :aria-label="t('site.page.area')">
@@ -278,30 +278,6 @@
                 {{ t(isNew || isDirty ? 'site.page.saveEdit' : 'site.page.design') }}
               </button>
             </template>
-          </div>
-          <div v-if="templateOptions.length > 1 || canOpenLayout" class="flex flex-wrap items-end gap-x-4 gap-y-2 border-t border-slate-100 pt-4">
-            <!-- Which layout the page uses: automatic, or one chosen here. -->
-            <div v-if="templateOptions.length > 1" class="min-w-0 flex-1 basis-64">
-              <label for="content-template" class="form-label">{{ t("contentEdit.template") }}</label>
-              <select
-                id="content-template"
-                v-model="pageTemplate"
-                :disabled="isReadOnly"
-                class="form-select w-full max-w-sm rounded-lg border-slate-300 text-sm"
-                :class="{ 'border-red-400': fieldErrors.page_template }"
-                aria-describedby="content-template-hint"
-              >
-                <option value="">{{ t("contentEdit.templateAutomatic") }}</option>
-                <option v-for="option in templateOptions" :key="option.id" :value="option.id">{{ option.name }}</option>
-              </select>
-              <p id="content-template-hint" class="mt-1 text-xs text-slate-500">{{ templateHint }}</p>
-              <p v-if="fieldErrors.page_template" class="mt-1 text-xs text-red-600">{{ fieldErrors.page_template }}</p>
-            </div>
-            <p v-else class="min-w-0 flex-1 basis-64 text-sm text-slate-500">{{ t("site.page.sharedLayoutHint") }}</p>
-            <router-link v-if="canOpenLayout" :to="designLink" class="btn-secondary" :title="t('site.page.editLayoutHint')">
-              <Icon icon="mdi:page-layout-header-footer" class="h-4 w-4" aria-hidden="true" />
-              {{ t('site.page.editLayout') }}
-            </router-link>
           </div>
         </section>
 
@@ -425,25 +401,45 @@
               />
               <p v-if="fieldErrors.published_at" class="mt-1 text-xs text-red-600">{{ fieldErrors.published_at }}</p>
             </div>
-          </section>
 
-          <details v-if="!isNew" class="card p-5" :open="panels.info" @toggle="rememberPanel('info', $event)">
-            <summary class="card-title cursor-pointer">{{ t("contentEdit.info") }}</summary>
-            <div class="mt-4 space-y-2 text-xs text-slate-600">
-              <div class="flex flex-wrap justify-between gap-1.5">
-                <span class="font-medium text-slate-500 shrink-0">{{
-                  t("contentEdit.created")
-                }}</span>
-                <span>{{ formatDateTime(entryMeta.created_at) }}</span>
-              </div>
-              <div class="flex flex-wrap justify-between gap-1.5">
-                <span class="font-medium text-slate-500 shrink-0">{{
-                  t("contentEdit.updated")
-                }}</span>
-                <span>{{ formatDateTime(entryMeta.updated_at) }}</span>
-              </div>
+            <!-- Which layout the page uses: automatic, or one chosen here. -->
+            <div v-if="templateOptions.length > 1">
+              <label for="content-template" class="form-label">{{ t("contentEdit.template") }}</label>
+              <select
+                id="content-template"
+                v-model="pageTemplate"
+                :disabled="isReadOnly"
+                class="form-select w-full rounded-lg border-slate-300 text-sm"
+                :class="{ 'border-red-400': fieldErrors.page_template }"
+                aria-describedby="content-template-hint"
+              >
+                <option value="">{{ t("contentEdit.templateAutomatic") }}</option>
+                <option v-for="option in templateOptions" :key="option.id" :value="option.id">{{ option.name }}</option>
+              </select>
+              <p id="content-template-hint" class="mt-1 text-xs text-slate-500">{{ templateHint }}</p>
+              <p v-if="fieldErrors.page_template" class="mt-1 text-xs text-red-600">{{ fieldErrors.page_template }}</p>
             </div>
-          </details>
+
+            <dl v-if="!isNew" class="space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600">
+              <div class="flex flex-wrap justify-between gap-1.5">
+                <dt class="shrink-0 font-medium text-slate-500">{{ t("contentEdit.created") }}</dt>
+                <dd>{{ formatDateTime(entryMeta.created_at) }}</dd>
+              </div>
+              <div class="flex flex-wrap justify-between gap-1.5">
+                <dt class="shrink-0 font-medium text-slate-500">{{ t("contentEdit.updated") }}</dt>
+                <dd>{{ formatDateTime(entryMeta.updated_at) }}</dd>
+              </div>
+            </dl>
+
+            <div v-if="!isNew && canDeleteEntry" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-slate-100 pt-4 text-sm font-medium">
+              <button type="button" class="text-red-600 underline-offset-2 hover:underline" @click="showDeleteModal = true">
+                {{ deleteLabel }}
+              </button>
+              <button v-if="contentTypeSchema?.allow_submissions && auth.user?.role === 'admin' && auth.can('site.manage')" type="button" class="text-slate-500 underline-offset-2 hover:text-slate-700 hover:underline disabled:opacity-50" :disabled="deleting" @click="markSpam">
+                {{ t("spam.mark") }}
+              </button>
+            </div>
+          </section>
 
           <details v-if="!isNew && contentTypeSchema?.api_enabled" class="card p-5" :open="panels.api" @toggle="rememberPanel('api', $event)">
             <summary class="card-title cursor-pointer">{{ t("contentEdit.developer") }}</summary>
@@ -457,19 +453,6 @@
         class="col-span-full p-3 bg-red-50 text-red-700 rounded-lg text-sm"
       >
         {{ saveError }}
-      </div>
-
-      <div v-if="!isNew && canDeleteEntry" class="col-span-full flex flex-wrap justify-end gap-3">
-        <button v-if="contentTypeSchema?.allow_submissions && auth.user?.role === 'admin' && auth.can('site.manage')" type="button" class="btn-secondary" :disabled="deleting" @click="markSpam">
-          {{ t("spam.mark") }}
-        </button>
-        <button
-          type="button"
-          @click="showDeleteModal = true"
-          class="btn-danger"
-        >
-          {{ deleteLabel }}
-        </button>
       </div>
     </form>
 
@@ -778,7 +761,7 @@ function resizeEditor() {
 onMounted(() => desktop?.addEventListener("change", resizeEditor));
 onBeforeUnmount(() => desktop?.removeEventListener("change", resizeEditor));
 
-const panels = ref({ info: false, api: false });
+const panels = ref({ api: false });
 try {
   for (const key of Object.keys(panels.value)) {
     panels.value[key] = localStorage.getItem("entry-editor." + key) === "true";
@@ -1157,13 +1140,6 @@ async function openWebsitePreview() {
   }
 }
 
-// The type's page layout in the builder, previewed with this entry.
-const designLink = computed(() => ({
-  path: `/page-builder/builder/layout/${collection}/detail`,
-  // Builders name entries by stable ID; slugs differ between languages.
-  query: { entry: fullEntry.value?.uid || entryId.value, back: route.fullPath },
-}));
-
 /** Templates the entry can choose; the one applying now explains "Automatic". */
 const templateOptions = computed(() => (siteLinks.value?.templates ?? []).map((template) => ({ id: template.id, name: templateName(t, template) })));
 const templateHint = computed(() => {
@@ -1195,10 +1171,9 @@ const pageAreas = computed(() => {
 const hasPage = computed(() => !!siteLinks.value?.routed);
 /** A new entry is saved first; its layout then says which area opens. */
 const canEditPage = computed(() => hasPage.value && !isReadOnly.value && !!siteLinks.value?.can_edit_pages && !!(isNew.value ? pageFields.value.length : pageAreas.value.length));
-const canOpenLayout = computed(() => hasPage.value && !isNew.value && !!siteLinks.value?.can_edit_layouts);
 /** As saved: another layout picked here may well have one. */
 const hasNoArea = computed(() => !isNew.value && !pageAreas.value.length && pageTemplate.value === pageTemplateBaseline.value);
-const showsPage = computed(() => canEditPage.value || canOpenLayout.value || templateOptions.value.length > 1);
+const showsPage = computed(() => canEditPage.value || (hasNoArea.value && templateOptions.value.length > 1));
 
 // The selected content area opens in the builder.
 const selectedPageArea = ref("");
@@ -1422,7 +1397,7 @@ async function handleSave(publish = false, editPage = false) {
   } catch (err) {
     saveError.value = errorMessage(err);
     fieldErrors.value = err.fields ?? {};
-    if (!wideEditor.value && ["status", "published_at", "author_id"].some(key => fieldErrors.value[key])) {
+    if (!wideEditor.value && ["status", "published_at", "author_id", "page_template"].some(key => fieldErrors.value[key])) {
       settingsOpen.value = true;
     }
     toast.error(saveError.value);
