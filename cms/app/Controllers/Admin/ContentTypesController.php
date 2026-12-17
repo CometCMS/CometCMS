@@ -7,6 +7,7 @@ namespace CometCMS\Controllers\Admin;
 use CometCMS\Content\ContentRepository;
 use CometCMS\Content\ContentTypeRepository;
 use CometCMS\Core\Http;
+use CometCMS\Core\Mailer;
 use CometCMS\Core\Security;
 use CometCMS\Core\ValidationException;
 use CometCMS\Fields\FieldRegistry;
@@ -33,7 +34,10 @@ final class ContentTypesController extends BaseController
         if ($visible !== null) {
             $types = array_values(array_filter($types, static fn(array $type): bool => $visible(['name' => $type['name']])));
         }
-        $this->json(['data' => $types, 'meta' => ['field_types' => $this->fields->names()]]);
+        $this->json(['data' => $types, 'meta' => [
+            'field_types' => $this->fields->names(),
+            'mail_configured' => (new Mailer())->configured(),
+        ]]);
     }
 
     public function show(string $name): never

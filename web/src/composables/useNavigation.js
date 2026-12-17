@@ -100,6 +100,7 @@ export function useNavigation() {
       website.push(section({ key: 'website-settings', label: t('app.nav.websiteSettings'), description: t('app.nav.websiteSettingsHint'), icon: 'mdi:cog-outline' }, [
         { key: 'website-general', label: t('website.tab.general'), to: '/website/general', match: ['/website/general'] },
         { key: 'website-seo', label: t('website.tab.seo'), to: '/website/seo', match: ['/website/seo'] },
+        auth.user?.role === 'admin' && { key: 'website-mail', label: t('website.tab.mail'), to: '/website/mail', match: ['/website/mail'] },
         (site.data?.types ?? allTypes.value).some((type) => type.allow_submissions) && { key: 'website-forms', label: t('website.tab.forms'), to: '/website/forms', match: ['/website/forms'] },
       ]))
       website.push({ key: 'website-extensions', label: t('site.extensions.title'), icon: 'mdi:puzzle-outline', to: '/website/extensions', match: ['/website/extensions'] })

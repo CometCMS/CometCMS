@@ -37,8 +37,8 @@ export const useSiteStore = defineStore('site', () => {
 
   const dirtyParts = computed(() => {
     if (!data.value || !draft.value) return []
-    return ['languages', 'settings', 'form_settings', 'theme', 'menus', 'templates'].filter((part) => {
-      const saved = part === 'languages' ? languagesOf(data.value.settings) : ['templates', 'form_settings'].includes(part) ? data.value[part] ?? {} : data.value[part]
+    return ['languages', 'settings', 'form_settings', 'mail_settings', 'theme', 'menus', 'templates'].filter((part) => {
+      const saved = part === 'languages' ? languagesOf(data.value.settings) : ['templates', 'form_settings', 'mail_settings'].includes(part) ? data.value[part] ?? {} : data.value[part]
       return JSON.stringify(draft.value[part]) !== JSON.stringify(saved)
     })
   })
@@ -104,7 +104,7 @@ export const useSiteStore = defineStore('site', () => {
 
   function resetDraft() {
     draft.value = data.value
-      ? { settings: clone(data.value.settings), languages: languagesOf(data.value.settings), form_settings: clone(data.value.form_settings ?? {}), theme: clone(data.value.theme), menus: clone(data.value.menus), templates: clone(data.value.templates ?? {}) }
+      ? { settings: clone(data.value.settings), languages: languagesOf(data.value.settings), form_settings: clone(data.value.form_settings ?? {}), mail_settings: clone(data.value.mail_settings ?? {}), theme: clone(data.value.theme), menus: clone(data.value.menus), templates: clone(data.value.templates ?? {}) }
       : null
     fieldErrors.value = {}
   }
@@ -173,6 +173,8 @@ export const useSiteStore = defineStore('site', () => {
         if (part === 'settings') {
           data.value.settings = (await api.site.saveSettings(draft.value.settings)).data
           syncPageBuilderActive()
+        } else if (part === 'mail_settings') {
+          data.value.mail_settings = (await api.site.saveMailSettings(draft.value.mail_settings)).data
         } else if (part === 'form_settings') {
           data.value.form_settings = (await api.site.saveFormSettings(draft.value.form_settings)).data
         } else if (part === 'theme') {

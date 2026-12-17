@@ -50,14 +50,14 @@
       :aria-label="t('website.navigation')"
     >
       <!-- One language switcher for every localized field on the page -->
-      <template v-if="editsSite && activeTab !== 'extensions' && site.draft" #end><LanguageTabs /></template>
+      <template v-if="editsSite && activeTab !== 'extensions' && activeTab !== 'mail' && site.draft" #end><LanguageTabs /></template>
     </TabNavigation>
 
     <WorkspacesPanel v-if="showsWorkspaces" />
     <ExtensionLibrary v-else-if="editsSite && activeTab === 'extensions'" />
 
     <template v-else-if="editsSite">
-      <div v-if="site.loading && !site.draft" class="flex justify-center py-16">
+      <div v-if="site.loading && (!site.draft || activeTab === 'mail')" class="flex justify-center py-16">
         <LoadingSpinner />
       </div>
 
@@ -90,7 +90,8 @@
           </ul>
         </div>
 
-        <SiteFormsPanel v-if="activeTab === 'forms'" />
+        <SiteMailPanel v-if="activeTab === 'mail'" />
+        <SiteFormsPanel v-else-if="activeTab === 'forms'" />
         <SiteSeoPanel v-else-if="activeTab === 'seo'" />
         <SiteGeneralPanel v-else />
       </template>
@@ -119,6 +120,7 @@ import LanguageTabs from "../components/LanguageTabs.vue";
 import WorkspacesPanel from "../components/WorkspacesPanel.vue";
 import SiteGeneralPanel from "../components/site/SiteGeneralPanel.vue";
 import SiteSeoPanel from "../components/site/SiteSeoPanel.vue";
+import SiteMailPanel from "../components/site/SiteMailPanel.vue";
 import SiteFormsPanel from "../components/site/SiteFormsPanel.vue";
 import ExtensionLibrary from "../components/site/ExtensionLibrary.vue";
 import { useHashTarget } from "../composables/useHashTarget.js";
@@ -139,7 +141,7 @@ const toast = useToastStore();
 const { t } = useI18n();
 provideLanguageSwitcher();
 /** Settings and the workspace languages edited on the General tab save together. */
-const PARTS = ["languages", "settings", "form_settings"];
+const PARTS = ["languages", "settings", "form_settings", "mail_settings"];
 const isDirty = computed(() => site.dirtyParts.some((part) => PARTS.includes(part)));
 const { leavePromptOpen, confirmLeave } = useUnsavedChangesGuard(isDirty);
 
@@ -148,6 +150,9 @@ const tabs = computed(() =>
     ? [
         { value: "general", label: t("website.tab.general"), icon: "mdi:cog-outline", to: "/website/general" },
         { value: "seo", label: t("website.tab.seo"), icon: "mdi:magnify", to: "/website/seo" },
+        ...(auth.user?.role === "admin"
+          ? [{ value: "mail", label: t("website.tab.mail"), icon: "mdi:email-outline", to: "/website/mail" }]
+          : []),
         ...(site.data?.types?.some((type) => type.allow_submissions)
           ? [{ value: "forms", label: t("website.tab.forms"), icon: "mdi:form-select", to: "/website/forms" }]
           : []),

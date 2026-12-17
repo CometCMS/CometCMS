@@ -21,6 +21,9 @@ require __DIR__ . '/index.php';`);
   writeFileSync(join(directory, 'seed.php'), `<?php
 require __DIR__ . '/app/bootstrap.php';
 (new \\CometCMS\\Auth\\UserRepository())->create('form-admin', 'secret-password', 'admin');
+$users = new \\CometCMS\\Auth\\UserRepository();
+$editor = $users->create('form-editor', 'secret-password', 'editor');
+$users->update($editor['id'], ['email' => 'editor@example.org']);
 (new \\CometCMS\\Workspaces\\WorkspaceRepository())->all();
 (new \\CometCMS\\Content\\ContentTypeRepository())->save(['name' => 'inquiries', 'label' => 'Inquiries', 'fields' => ['email' => ['type' => 'text', 'required' => true]]]);
 session_id('form-settings-browser'); session_start(); $_SESSION['user_id'] = 'form-admin'; session_write_close();`);
@@ -30,7 +33,8 @@ session_id('form-settings-browser'); session_start(); $_SESSION['user_id'] = 'fo
     server.listen(0, '127.0.0.1', () => { const port = server.address().port; server.close(() => resolve(port)); });
   });
   const origin = `http://127.0.0.1:${port}`;
-  php = spawn('php', ['-S', `127.0.0.1:${port}`, join(directory, 'router.php')], { cwd: directory, stdio: 'ignore' });
+  const capture = join(directory, 'mail.txt');
+  php = spawn('php', ['-d', `sendmail_path=cat > ${capture}`, '-S', `127.0.0.1:${port}`, join(directory, 'router.php')], { cwd: directory, stdio: 'ignore' });
   browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const page = await browser.newPage();
   page.setDefaultTimeout(10000);
@@ -40,9 +44,42 @@ session_id('form-settings-browser'); session_start(); $_SESSION['user_id'] = 'fo
   await page.goto(origin + '/admin/website/general');
   await page.locator('#site-title').waitFor();
   assert.equal(await page.getByRole('tab', { name: 'Forms', exact: true }).count(), 0, 'Forms tab stays hidden until a type accepts submissions');
+  await page.getByRole('tab', { name: 'Mail', exact: true }).click();
+  const saveMail = async () => {
+    const response = page.waitForResponse(r => r.url().endsWith('/admin/api/site/mail-settings'));
+    await page.locator('.editor-sticky-header button.btn-primary').click();
+    const saved = await response;
+    assert.equal(saved.status(), 200);
+    assert(!(await saved.text()).includes('mail-test-secret'));
+  };
+  await page.locator('#mail-mode').selectOption('smtp');
+  await page.locator('#mail-from').fill('forms@example.org');
+  await page.locator('#mail-host').fill('smtp.example.org');
+  await page.locator('#mail-username').fill('sender');
+  await page.locator('#mail-password').fill('mail-test-secret');
+  await saveMail();
+  await page.waitForFunction(() => document.querySelector('#mail-password')?.value === '');
+  await page.reload();
+  await page.locator('#mail-password').waitFor();
+  assert.equal(await page.locator('#mail-password').inputValue(), '');
+  assert(!(await (await page.request.get(origin + '/admin/api/site')).text()).includes('mail-test-secret'));
+  await page.locator('#mail-mode').selectOption('php');
+  await page.locator('#mail-name').fill('Contact');
+  await saveMail();
+  await page.locator('#mail-to').fill('recipient@example.org');
+  const sent = page.waitForResponse(r => r.url().endsWith('/admin/api/site/mail-test'));
+  await page.getByRole('button', { name: 'Send test email' }).click();
+  assert.equal((await sent).status(), 200);
+  const message = readFileSync(capture, 'utf8');
+  assert(message.includes('To: recipient@example.org') && message.includes('<forms@example.org>'));
   await page.goto(origin + '/admin/content-types/inquiries/edit');
   await page.waitForFunction(() => document.querySelector("#content-type-label")?.value === "Inquiries");
   await page.locator('#content-type-submissions').click();
+  const admins = page.getByRole('checkbox', { name: 'Administrators', exact: true });
+  const editors = page.getByRole('checkbox', { name: 'Editors', exact: true });
+  assert.equal(await admins.isChecked(), false);
+  assert.equal(await editors.isChecked(), false);
+  await editors.check();
   await page.locator('#form-captcha').selectOption('recaptcha_v3');
   await page.getByLabel('Protection level').selectOption('custom');
   await page.getByLabel('Review threshold').fill('40');
@@ -56,13 +93,18 @@ session_id('form-settings-browser'); session_start(); $_SESSION['user_id'] = 'fo
   await page.waitForURL(origin + '/admin/website/forms');
   await page.getByRole('tab', { name: 'Forms', exact: true }).waitFor();
   await page.getByText('No submissions awaiting review.').waitFor();
-  writeFileSync(join(directory, 'hold.php'), `<?php
+  writeFileSync(join(directory, 'submit.php'), `<?php
 require __DIR__ . '/app/bootstrap.php';
 $site = new \\CometCMS\\Site\\SiteRepository();
 $form = (new \\CometCMS\\Site\\FormRepository($site))->all()[0];
 $token = (new \\CometCMS\\Site\\FormToken($site->workspace()))->issue($form['id']);
-\\CometCMS\\Site\\FormSubmission::make($site)->submit($form, ['_form_token' => $token, 'fields' => ['email' => 'spam@blocked.test']], 'test');`);
-  execFileSync('php', [join(directory, 'hold.php')]);
+\\CometCMS\\Site\\FormSubmission::make($site)->submit($form, ['_form_token' => $token, 'fields' => ['email' => $argv[1]]], 'test');`);
+  const submit = email => execFileSync('php', ['-d', `sendmail_path=cat > ${capture}`, join(directory, 'submit.php'), email]);
+  submit('spam@blocked.test');
+  assert.equal(readFileSync(capture, 'utf8'), message, 'Quarantined submissions never send mail');
+  submit('visitor@example.org');
+  const notification = readFileSync(capture, 'utf8');
+  assert(notification.includes('To: editor@example.org') && notification.includes('Subject: CometCMS: New form submission'));
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await page.locator('summary').filter({ hasText: 'inquiries' }).click();
   await page.getByText('spam@blocked.test').waitFor();
@@ -109,6 +151,8 @@ $token = (new \\CometCMS\\Site\\FormToken($site->workspace()))->issue($form['id'
   await page.getByRole('link', { name: 'Form settings', exact: true }).click();
   assert.equal(await page.getByLabel('Review threshold').inputValue(), '40');
   assert(await page.getByLabel('Only request CAPTCHA').isChecked());
+  assert(await editors.isChecked());
+  assert.equal(await admins.isChecked(), false);
   await page.locator('#content-type-submissions').click();
   const disabled = page.waitForResponse((response) => response.url().endsWith('/admin/api/content-types/inquiries') && response.request().method() === 'PUT');
   await page.locator('button[form="type-form"]').click();
@@ -117,7 +161,7 @@ $token = (new \\CometCMS\\Site\\FormToken($site->workspace()))->issue($form['id'
   await page.locator('#site-title').waitFor();
   assert.equal(await page.getByRole('tab', { name: 'Forms', exact: true }).count(), 0, 'Disabling the last form hides the tab again');
   assert.deepEqual(errors, []);
-  console.log('Forms settings browser checks passed (conditional tab, type-editor link, key setup, secret masking and retention, hostname normalization, v3 score, reload and server fallback).');
+  console.log('Forms settings browser checks passed (mail setup, test delivery, accepted and quarantined notifications, conditional tab, type-editor link, key setup, secret masking and retention, hostname normalization, v3 score, reload and server fallback).');
 } finally {
   await browser?.close();
   php?.kill();

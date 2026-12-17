@@ -105,7 +105,7 @@ const routes = [
     meta: { requiresAuth: true, bare: true, viewKey: 'page-builder-editor' },
   },
   {
-    path: '/website/:tab(general|seo|forms|extensions|workspaces)?',
+    path: '/website/:tab(general|seo|forms|mail|extensions|workspaces)?',
     component: () => import('../views/WebsiteView.vue'),
     meta: { requiresAuth: true },
   },

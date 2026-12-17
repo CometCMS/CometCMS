@@ -135,6 +135,8 @@ final class FormRepository
             'success_message' => LocalizedValue::normalize($input['success_message'] ?? '', static fn(mixed $v): string => self::text($v, 1000), (new LanguageSettings())->all()['locales']),
             'error_message' => LocalizedValue::normalize($input['error_message'] ?? '', static fn(mixed $v): string => self::text($v, 1000), (new LanguageSettings())->all()['locales']),
             'status' => in_array($input['status'] ?? '', self::STATUSES, true) ? $input['status'] : 'draft',
+            'notify_roles' => array_values(array_filter(['admin', 'editor'], static fn(string $role): bool =>
+                is_array($input['notify_roles'] ?? null) && in_array($role, $input['notify_roles'], true))),
             'spam' => FormSpamSettings::normalize($input['spam'] ?? []),
             'captcha' => in_array($input['captcha'] ?? '', self::CAPTCHAS, true) ? $input['captcha'] : 'none',
         ];

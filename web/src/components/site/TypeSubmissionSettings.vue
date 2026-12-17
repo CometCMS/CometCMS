@@ -17,6 +17,19 @@
       <p v-if="!fillable.length" class="text-xs text-amber-700">{{ t("site.forms.noFields") }}</p>
       <p v-if="unsupported.length" class="text-xs text-amber-700">{{ t("site.forms.unsupported", { fields: unsupported.join(", ") }) }}</p>
     </div>
+    <fieldset class="card space-y-3 p-6" aria-labelledby="notification-title">
+      <h3 id="notification-title" class="card-title">{{ t("site.forms.notifications") }}</h3>
+      <p class="text-sm text-slate-500">{{ t("site.forms.notificationHint") }}</p>
+      <div class="flex flex-wrap gap-5">
+        <label v-for="role in ['admin', 'editor']" :key="role" class="flex items-center gap-2 text-sm">
+          <input v-model="notifyRoles" type="checkbox" :value="role" class="form-checkbox rounded border-slate-300 text-theme-600" />
+          {{ t(`site.forms.notify.${role}`) }}
+        </label>
+      </div>
+      <p v-if="!mailConfigured" class="text-sm text-amber-700">{{ t("site.forms.mailMissing") }}</p>
+      <router-link v-if="auth.user?.role === 'admin'" to="/website/mail" class="inline-block text-sm text-theme-600 hover:underline">{{ t("mail.open") }}</router-link>
+    </fieldset>
+
     <!-- Texts -->
     <section class="card space-y-4 p-6">
       <h2 class="card-title">{{ t("site.forms.texts") }}</h2>
@@ -113,6 +126,7 @@ import { useI18n } from "../../i18n/index.js";
 import { useAuthStore } from "../../stores/auth.js";
 
 const props = defineProps({
+  mailConfigured: Boolean,
   modelValue: { type: Object, default: () => ({}) },
   name: { type: String, default: "" },
   fields: { type: Array, default: () => [] },
@@ -121,6 +135,10 @@ const emit = defineEmits(["update:modelValue"]);
 const { t } = useI18n();
 const auth = useAuthStore();
 const settings = computed(() => ({ status: "draft", captcha: "none", ...props.modelValue }));
+const notifyRoles = computed({
+  get: () => settings.value.notify_roles ?? [],
+  set: (notify_roles) => update({ notify_roles }),
+});
 const spam = computed(() => ({
   level: 'balanced', tokens: true, timing: true, duplicates: true, analysis: true,
   days: 30, links: 3, threshold: 30, ...settings.value.spam, attempts: settings.value.spam?.attempts ?? 5,

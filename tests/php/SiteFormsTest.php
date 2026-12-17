@@ -563,3 +563,71 @@ test('native spam respects proxy boundaries and prunes expired quarantine items'
     assert_same(0, $folder->review()['total']);
     assert_null($store->read('items', $id));
 });
+
+test('form mail is opt-in and only reaches authorized accounts after an accepted save', function (): void {
+    global $cometConfig;
+    $before = $cometConfig['mail'];
+    try {
+        [$site, $forms, $form] = comet_form_test_setup();
+        $users = new \CometCMS\Auth\UserRepository();
+        foreach ([
+            ['first', 'admin', 'admin@example.org'],
+            ['second', 'admin', 'ADMIN@example.org'],
+            ['third', 'editor', 'editor@example.org'],
+            ['fourth', 'viewer', 'viewer@example.org'],
+            ['fifth', 'editor', ''],
+        ] as [$id, $role, $email]) {
+            $users->save(compact('id', 'role', 'email'));
+        }
+        $messages = [];
+        $mailer = new \CometCMS\Core\Mailer(static function ($to, $subject, $body, $headers) use (&$messages): bool {
+            $messages[strtolower($to)][] = [base64_decode($body), $headers['From']];
+            if (count($messages) === 1) {
+                throw new RuntimeException('Transport unavailable');
+            }
+            return false;
+        });
+        $submission = new FormSubmission($site, $forms, ContentRepository::make(), mailer: $mailer);
+        $input = ['fields' => ['name' => 'Ada', 'email' => 'visitor@example.net', 'consent' => '1']];
+        $form['spam']['level'] = 'basic';
+        $cometConfig['mail']['from'] = 'cms@example.org';
+        assert_same([], $form['notify_roles']);
+        $submission->submit($form, $input, 'one');
+        $form['notify_roles'] = FormRepository::settings(['notify_roles' => ['admin', 'editor', 'viewer']])['notify_roles'];
+        assert_same(['admin', 'editor'], $form['notify_roles']);
+        $cometConfig['mail']['from'] = '';
+        $submission->submit($form, $input, 'two');
+        $cometConfig['mail']['from'] = 'cms@example.org';
+        $submission->submit($form, [], 'three');
+        $submission->submit($form, $input + [FormSubmission::HONEYPOT => 'bot'], 'four');
+        $form['spam']['domains'] = 'example.net';
+        $submission->submit($form, $input, 'five');
+        $form['spam']['discard'] = true;
+        $submission->submit($form, $input, 'six');
+        assert_same([], $messages);
+
+        $form['spam']['domains'] = '';
+        $result = $submission->submit($form, $input, 'seven');
+        assert_same(FormSubmission::SENT, $result['status']);
+        ksort($messages);
+        assert_same(['admin@example.org', 'editor@example.org'], array_keys($messages));
+        foreach ($messages as $copies) {
+            assert_same(1, count($copies));
+            [$body, $from] = $copies[0];
+            assert_same('cms@example.org', $from);
+            assert_true(str_contains($body, 'Entry: ' . $result['entry']['uid']));
+            assert_false(str_contains($body, 'visitor@example.net'));
+        }
+        assert_true(str_contains(file_get_contents(COMET_STORAGE . '/logs/comet.log'), 'site.form_notification_failed'));
+
+        $messages = [];
+        $form['notify_roles'] = ['editor'];
+        (new \CometCMS\Auth\RoleRepository())->update('editor', ['permissions' => [
+            ['actions' => ['content.read'], 'resources' => ['content:blog']],
+        ]]);
+        $submission->submit($form, $input, 'eight');
+        assert_same([], $messages);
+    } finally {
+        $cometConfig['mail'] = $before;
+    }
+});

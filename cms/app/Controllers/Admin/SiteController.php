@@ -7,6 +7,8 @@ namespace CometCMS\Controllers\Admin;
 use CometCMS\Auth\Auth;
 use CometCMS\Content\ContentRepository;
 use CometCMS\Core\Http;
+use CometCMS\Core\Mailer;
+use CometCMS\Core\MailSettings;
 use CometCMS\Core\ValidationException;
 use CometCMS\Extensions\Extension;
 use CometCMS\Extensions\ExtensionException;
@@ -58,6 +60,7 @@ final class SiteController extends BaseController
 
         $this->json(['data' => [
             'settings' => $this->site->settings(),
+            'mail_settings' => Auth::allows($user, 'admin') ? (new MailSettings($this->site->workspace()))->admin() : null,
             'form_settings' => (new FormCaptchaSettings($this->site->workspace()))->admin(),
             'theme' => $this->site->theme(),
             'theme_presets' => $this->site->themePresets(),
@@ -325,6 +328,36 @@ final class SiteController extends BaseController
         }
         $this->validated(fn() => (new FormSpamFolder($this->site))->moderate($action, $id, $user, $type));
         $this->logger->info('site.form_moderated', ['action' => $action, 'id' => $id, 'user_id' => $user['id']]);
+        $this->json(['data' => ['ok' => true]]);
+    }
+
+    public function updateMailSettings(): never
+    {
+        $this->requireUser('admin');
+        $this->verifyCsrf();
+        $settings = new MailSettings($this->site->workspace());
+        $saved = $this->validated(fn() => $settings->save($this->requestJson()));
+        $this->logger->info('site.mail_settings_updated', ['mode' => $saved['mode']]);
+        $this->json(['data' => $saved]);
+    }
+
+    public function testMail(): never
+    {
+        $this->requireUser('admin');
+        $this->verifyCsrf();
+        $to = $this->requestJson()['to'] ?? '';
+        if (!is_string($to) || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            $this->json(['error' => ['code' => 'invalid_email', 'message' => 'Enter a valid recipient address.']], 422);
+        }
+        try {
+            $sent = (new Mailer(workspace: $this->site->workspace()))->send($to, 'CometCMS test email',
+                'This test email was sent from the Mail settings in CometCMS.');
+        } catch (\Throwable) {
+            $sent = false;
+        }
+        if (!$sent) {
+            $this->json(['error' => ['code' => 'mail_failed', 'message' => 'Could not send test email. Check your saved mail settings.']], 502);
+        }
         $this->json(['data' => ['ok' => true]]);
     }
 

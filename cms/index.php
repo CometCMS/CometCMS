@@ -262,6 +262,8 @@ $routes = [
     ['GET',    '#^/admin/api/site/status$#',                                  [AdminSiteController::class, 'status']],
     ['GET',    '#^/admin/api/site/links/(' . SEG . ')/(' . SEG . ')$#',       [AdminSiteController::class, 'links']],
     ['PUT',    '#^/admin/api/site/settings$#',                                [AdminSiteController::class, 'updateSettings']],
+    ['PUT',    '#^/admin/api/site/mail-settings$#',                           [AdminSiteController::class, 'updateMailSettings']],
+    ['POST',   '#^/admin/api/site/mail-test$#',                               [AdminSiteController::class, 'testMail']],
     ['PUT',    '#^/admin/api/site/form-settings$#',                           [AdminSiteController::class, 'updateFormSettings']],
     ['GET', '#^/admin/api/site/fonts$#', [FontsController::class, 'index']],
     ['GET', '#^/admin/api/site/fonts/catalogue$#', [FontsController::class, 'catalogue']],

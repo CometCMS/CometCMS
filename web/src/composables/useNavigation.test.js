@@ -50,6 +50,14 @@ describe('admin navigation', () => {
     expect(item('website-settings')).toBeDefined()
   })
 
+  it('only shows Mail settings to administrators', () => {
+    const links = () => item('website-settings').children.map(child => child.to)
+    expect(links()).not.toContain('/website/mail')
+    auth.user.role = 'admin'
+    expect(links()).toContain('/website/mail')
+    expect(navigation.isActive(item('website-settings'), '/website/mail')).toBe(true)
+  })
+
   it('mirrors website settings tabs and highlights forms and extensions', () => {
     const site = useSiteStore()
     expect(item('website-settings').children.map((entry) => entry.to)).toEqual([

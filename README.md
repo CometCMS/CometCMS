@@ -124,6 +124,21 @@ New layouts come with a content area. Sections placed inside it are copied into 
 
 Pages are cached, set no cookies, and include canonical URLs, `hreflang`, `/sitemap.xml` and `/robots.txt`. JavaScript is included only for interactive elements, including gallery viewers, internal link modals and custom blocks that bring their own script, each allowed individually by the Content-Security-Policy. Markdown is rendered with the bundled [Parsedown](https://parsedown.org) (MIT). See the [website guide](https://cometcms.github.io/documentation/guide/website.html). Developers can add their own page-builder elements as [extensions](https://cometcms.github.io/documentation/guide/extensions.html): ZIPs of reusable blocks and optional content types, components, templates and theme presets. Blocks render on the server; seeded content belongs to the site after installation. See [Comet Essentials](examples/extensions/comet-essentials), the builder extension with ready-to-use blocks including Maps, Slideshow and Stats, and [Comet ThemePack](examples/extensions/comet-theme-pack), four design presets covering Neo-Brutalism, Industrial, Material-inspired and Orbital, with editable Neo-Brutalism components.
 
+### Form email notifications
+
+An administrator can open **Website → Settings → Mail** for each workspace. Choose a delivery method, save it and send a test email to check delivery.
+
+- **SMTP** uses the sender address, optional sender name, host, username and password you enter here. Choose STARTTLS on port 587 or 2525, or implicit TLS on port 465. PHP cURL must support SMTP and SMTPS. CometCMS verifies the server certificate.
+- **PHP mail()** uses the sender you enter here and the host’s configured mail transport.
+- **Use server settings** is the default. It uses PHP mail() with the sender from `mail.from` in `cms/config/config.php` or `COMET_MAIL_FROM`. Without a sender, delivery is off.
+- **Off** disables delivery for this workspace even when a server sender is configured.
+
+SMTP credentials are stored in the workspace’s private `mail.json` file outside the website export. Protect the storage directory and any filesystem backups. The CMS never returns the saved password to the browser. Leave it blank to keep it, or re-enter it when changing the host, port or username. Saving another delivery method removes the SMTP credentials.
+
+Under **Content types → Forms → Email notifications**, select **Administrators**, **Editors**, or both for each form. Each distinct profile email address receives one message if the user can read the saved entry in that workspace. The message identifies the workspace, form, entry UID, submission time and status. Answers and attachments stay in CometCMS.
+
+Only newly accepted submissions trigger mail, including drafts. Blocked, quarantined, discarded and manually restored submissions do not. Delivery runs during the request. If the transport fails, CometCMS logs `site.form_notification_failed` and keeps the saved entry. Verify delivery with a test submission after setup.
+
 ### Form spam protection
 
 Choose a protection level under **Content types → Forms → Spam protection**. **Balanced** applies to new and existing forms by default. It checks a hidden trap, request rates, a signed single-use token, completion time, repeated messages and links. **Strict** lowers the review threshold from 30 to 20 points. **Custom** lets you select checks, adjust limits and set a review threshold. Domain and phrase rules also work with **Basic**.

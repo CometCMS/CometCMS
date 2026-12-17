@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CometCMS\Site;
 
 use CometCMS\Content\ContentRepository;
+use CometCMS\Core\Mailer;
 use CometCMS\Core\RateLimiter;
 use CometCMS\Core\ValidationException;
 use CometCMS\Logging\Logger;
@@ -36,6 +37,7 @@ final class FormSubmission
         private readonly ?RateLimiter $limiter = null,
         private readonly ?FormCaptcha $captcha = null,
         private readonly bool $publicRequest = false,
+        private readonly ?Mailer $mailer = null,
     ) {}
 
     /** Walk from the nearest proxy, ignoring untrusted forwarding headers. */
@@ -183,6 +185,13 @@ final class FormSubmission
 
         $folder->count('accepted');
         (new Logger())->info('site.form_submitted', ['form' => $form['id'], 'type' => $form['type'], 'slug' => (string) ($entry['id'] ?? '')]);
+
+        try {
+            (new FormNotification($this->mailer ?? new Mailer(workspace: $this->site->workspace())))->send($form, $entry, $this->site->workspace()->slug());
+        } catch (\Throwable) {
+            // The entry is already saved. A retry would create a duplicate.
+            (new Logger())->warning('site.form_notification_failed', ['form' => $form['id']]);
+        }
 
         return ['status' => self::SENT, 'entry' => $entry];
     }

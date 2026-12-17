@@ -7,6 +7,8 @@ return [
         'debug' => false,
         'timezone' => 'UTC',
     ],
+    // Leave the sender empty to disable outgoing mail.
+    'mail' => ['from' => getenv('COMET_MAIL_FROM') ?: ''],
     'updates' => [
         'enabled' => true,
         'repository_url' => 'https://github.com/CometCMS/CometCMS',

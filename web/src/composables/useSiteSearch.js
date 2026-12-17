@@ -90,6 +90,9 @@ export function useSiteSearch() {
         ...GENERAL.map(setting('/website/general', t('website.title'))),
         ...SEO.map(setting('/website/seo', t('website.tab.seo'))),
       )
+      if (auth.user?.role === 'admin') {
+        items.push({ id: 'setting:mail', label: t('mail.delivery'), hint: t('website.tab.mail'), icon: 'mdi:email-outline', keywords: 'email smtp php', to: '/website/mail' })
+      }
       if (named.value.site?.types?.some((type) => type.allow_submissions)) {
         items.push({ id: 'setting:captcha', label: t('site.forms.captcha'), hint: t('website.tab.forms'), icon: 'mdi:shield-check-outline', keywords: 'recaptcha turnstile spam', to: '/website/forms' })
       }

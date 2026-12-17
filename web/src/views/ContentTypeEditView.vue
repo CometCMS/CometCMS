@@ -155,6 +155,7 @@
         <TypeSubmissionSettings
           v-if="form.allow_submissions"
           v-model="form.submission_settings"
+          :mail-configured="mailConfigured"
           :name="isNew ? '' : form.name"
           :fields="customFields"
         />
@@ -401,6 +402,7 @@ let _formLoaded = false;
 // We store only the "custom" fields (not title/slug) in the builder.
 const customFields = ref([]);
 const fieldTypes = ref([]);
+const mailConfigured = ref(false);
 /** Page fields: the storage of the detail templates' content areas, kept out of the field list. */
 const areaFields = ref([]);
 /** Where the templates place each area and how many entries designed it, when the site is readable. */
@@ -593,6 +595,7 @@ watch(() => form.value.api_enabled, (enabled) => { if (enabled) form.value.visib
 onMounted(async () => {
   try {
     const res = await api.contentTypes.list();
+    mailConfigured.value = res.meta?.mail_configured === true;
     fieldTypes.value = (res.meta?.field_types ?? res.field_types ?? []).filter(
       (type) => type !== "slug" && type !== "page",
     );

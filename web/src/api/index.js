@@ -435,6 +435,8 @@ export const api = {
     saveSettings: (data)                 => request('PUT',    '/site/settings', data),
     formSpam: (page)                     => request('GET', '/site/form-spam?page=' + page),
     moderateFormSpam: (data)             => request('POST', '/site/form-spam', data),
+    saveMailSettings: (data)             => request('PUT',    '/site/mail-settings', data),
+    testMail: (to)                       => request('POST',   '/site/mail-test', { to }),
     saveFormSettings: (data)             => request('PUT',    '/site/form-settings', data),
     saveTheme:    (data, workspace)      => request('PUT',    '/site/theme', data, workspace),
     createThemePreset: (name, theme) => request('POST', '/site/theme/presets', { name, theme }),
