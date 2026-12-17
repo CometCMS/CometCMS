@@ -209,14 +209,24 @@
       @update:model-value="emitValue"
     />
 
-    <!-- A size in units: slider with an exact value beside it; 0 (empty) is automatic. -->
+    <LengthControl
+      v-else-if="def.type === 'length'"
+      :id="inputId"
+      :label="label"
+      :def="def"
+      :model-value="value ?? def.default"
+      :pixel-step="node.kind === 'icon' ? 1 : SIZE_STEP"
+      @update:model-value="emitValue"
+    />
+
+    <!-- A number with a fixed unit: slider with an exact value beside it; 0 (empty) is automatic. -->
     <div v-else-if="def.type === 'int' && def.unit" class="flex items-center gap-2">
       <input
         type="range"
         class="min-w-0 flex-1 accent-theme-600"
         :min="def.min"
         :max="def.slider_max ?? def.max"
-        :step="node.kind === 'icon' || def.scale ? 1 : SIZE_STEP"
+        :step="def.scale ? 1 : SIZE_STEP"
         :value="value ?? 0"
         :aria-label="label"
         @input="emitNumber($event.target.value)"
@@ -414,6 +424,7 @@ import MediaSelect from "../MediaSelect.vue";
 import SegmentedControl from "../SegmentedControl.vue";
 import OptionBar from "./OptionBar.vue";
 import CssClassInput from "./CssClassInput.vue";
+import LengthControl from "./LengthControl.vue";
 import ThemeColorPicker from "./ThemeColorPicker.vue";
 import ShadowEditor from "./ShadowEditor.vue";
 import GradientEditor from "./GradientEditor.vue";

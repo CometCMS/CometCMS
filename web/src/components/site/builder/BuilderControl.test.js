@@ -75,7 +75,7 @@ describe('builder icon controls', () => {
   })
 
   it('offers exact pixel sizes and an accessible label rather than a field label toggle', async () => {
-    const size = await renderControl('size', { type: 'int', min: 12, max: 240, unit: 'px', default: 48 }, 48)
+    const size = await renderControl('size', { type: 'length', units: { px: { min: 12, max: 240 } }, default: 48 }, 48)
     expect(size).toContain('step="1"')
     expect(size).toContain('value="48"')
     const label = await renderControl('label', { type: 'string', max: 120, default: '' }, '')
@@ -330,6 +330,25 @@ describe('builder bound controls', () => {
     expect(text).not.toContain('id="builder-h1-props-text"')
     const link = await renderControl('link', { type: 'link', default: { type: 'none' }, binding: 'link' }, { type: 'none' }, { node: { id: 'h1', kind: 'heading', props: {} } })
     expect(link).not.toContain('id="builder-h1-props-link"')
+  })
+})
+
+describe('builder sizes in units', () => {
+  const def = { type: 'length', units: { px: { min: 0, max: 2400, slider_max: 1000 }, '%': { min: 0, max: 100 }, rem: { min: 0, max: 150, slider_max: 62.5 } }, default: 0 }
+  const node = { id: 'image1', kind: 'image', props: {}, style: {} }
+
+  it('offers the units of the prop and the bounds of the one in use', async () => {
+    const pixels = await renderControl('max_width', def, 390, { node })
+    expect(pixels).toContain('min="0" max="1000" step="10" value="390"')
+    expect(pixels).toContain('aria-label="Maximum width: Unit"')
+    expect(pixels.match(/<option/g)).toHaveLength(3)
+    const share = await renderControl('max_width', def, '50%', { node })
+    expect(share).toContain('min="0" max="100" step="1" value="50"')
+    expect(share).toMatch(/<select[^>]*value="%"/)
+  })
+
+  it('shows an unset size as automatic', async () => {
+    expect(await renderControl('max_width', def, 0, { node })).toContain('placeholder="Auto"')
   })
 })
 

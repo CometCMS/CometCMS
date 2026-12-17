@@ -511,13 +511,14 @@ final class NodeRenderer
         }
 
         $classes = ['c-shape', 'c-shape-' . $edge, 'c-fg-' . $props[$prefix . '_color']];
-        $sizes = ['--c-shape-h:' . (int) $props[$prefix . '_height']];
+        $sizes = ['--c-shape-h:' . Length::css($props[$prefix . '_height'])];
         $width = (int) ($props[$prefix . '_width'] ?? 100);
         if ($width !== 100) $sizes[] = '--c-shape-w:' . $width;
         foreach (['tablet' => '--c-t-shape-', 'mobile' => '--c-m-shape-'] as $device => $variable) {
             foreach (['height' => 'h', 'width' => 'w'] as $option => $suffix) {
                 $size = $node['responsive'][$device]['props'][$prefix . '_' . $option] ?? null;
-                if (is_int($size)) $sizes[] = $variable . $suffix . ':' . $size;
+                $size = $option === 'height' ? Length::css($size) : (is_int($size) ? (string) $size : '');
+                if ($size !== '') $sizes[] = $variable . $suffix . ':' . $size;
             }
         }
 
@@ -814,10 +815,10 @@ final class NodeRenderer
     {
         $props = $node['props'];
         $icon = Icons::catalog()[$props['icon']] ?? null;
-        $size = (int) $props['size'];
+        $size = $this->svgSize($props['size']);
         $label = $props['label'] !== '' ? $props['label'] : Messages::get('close', $this->ctx->htmlLang());
         $svg = $icon !== null
-            ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="currentColor" focusable="false" aria-hidden="true">' . $icon['body'] . '</svg>'
+            ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"' . $size . ' fill="currentColor" focusable="false" aria-hidden="true">' . $icon['body'] . '</svg>'
             : '';
         $text = $props['show_label'] ? '<span>' . Security::e($label) . '</span>' : '';
 
@@ -973,12 +974,13 @@ final class NodeRenderer
             $label = ucwords(str_replace('-', ' ', substr($props['icon'], 4)));
         }
         $accessibility = $label !== '' ? ' role="img" aria-label="' . Security::e($label) . '"' : ' aria-hidden="true"';
-        $html = '<svg class="c-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="' . (int) $props['size']
-            . '" height="' . (int) $props['size'] . '" fill="currentColor" focusable="false"' . $accessibility . '>' . $icon['body'] . '</svg>';
+        $html = '<svg class="c-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"' . $this->svgSize($props['size'])
+            . ' fill="currentColor" focusable="false"' . $accessibility . '>' . $icon['body'] . '</svg>';
         if (($props['shape'] ?? 'none') !== 'none') {
-            $padding = (int) $props['shape_padding'];
-            $html = '<span class="c-icon-shape c-icon-shape-' . Security::e($props['shape']) . '" style="width:' . ((int) $props['size'] + 2 * $padding)
-                . 'px;padding:' . $padding . 'px;background-color:var(--c-' . Security::e($props['shape_color']) . ')">' . $html . '</span>';
+            [$size, $padding] = [$props['size'], $props['shape_padding']];
+            $width = is_int($size) && is_int($padding) ? ($size + 2 * $padding) . 'px' : 'calc(' . Length::css($size) . ' + 2 * ' . Length::css($padding) . ')';
+            $html = '<span class="c-icon-shape c-icon-shape-' . Security::e($props['shape']) . '" style="width:' . $width
+                . ';padding:' . Length::css($padding) . ';background-color:var(--c-' . Security::e($props['shape_color']) . ')">' . $html . '</span>';
         }
         if ($text !== '') {
             $position = in_array($props['text_position'] ?? 'end', ['end', 'start', 'bottom', 'top'], true) ? $props['text_position'] : 'end';
@@ -990,6 +992,12 @@ final class NodeRenderer
         if ($link !== null) $html = $this->anchor($link, $html, 'c-icon-link');
 
         return $this->element($node, $html);
+    }
+
+    /** Size attributes of a square icon; only whole pixels work as plain width and height in every browser. */
+    private function svgSize(int|string $size): string
+    {
+        return is_int($size) ? ' width="' . $size . '" height="' . $size . '"' : ' style="width:' . Length::css($size) . ';height:auto"';
     }
 
     /** Provider marks for canvas placeholders, so editors can tell what will play without loading it. */
@@ -1069,21 +1077,28 @@ final class NodeRenderer
     /**
      * Width bounds of an image element, as a class and the custom properties
      * site.css reads. A minimum above the maximum is taken as the maximum, so
-     * equal or crossed values give one exact width.
+     * equal or crossed values give one exact width; site.css does the same for
+     * bounds in different units. Percentages are of the column, so they apply to
+     * the element alone and what is inside it fills that (c-img-*-share).
      *
      * @return array{0: list<string>, 1: string}
      */
     private function imageWidth(array $props): array
     {
-        $max = (int) ($props['max_width'] ?? 0);
-        $min = (int) ($props['min_width'] ?? 0);
-        if ($max > 0) $min = min($min, $max);
+        $max = $props['max_width'] ?? 0;
+        $min = $props['min_width'] ?? 0;
+        if (is_int($min) && is_int($max) && $max > 0) $min = min($min, $max);
 
+        $classes = [];
         $style = [];
-        if ($min > 0) $style[] = '--c-img-min:' . $min . 'px';
-        if ($max > 0) $style[] = '--c-img-max:' . $max . 'px';
+        foreach (['min' => $min, 'max' => $max] as $bound => $width) {
+            $css = $width === 0 ? '' : Length::css($width);
+            if ($css === '') continue;
+            $style[] = '--c-img-' . $bound . ':' . $css;
+            if (str_ends_with($css, '%')) $classes[] = 'c-img-' . $bound . '-share';
+        }
 
-        return $style === [] ? [[], ''] : [['c-img-sized'], implode(';', $style)];
+        return $style === [] ? [[], ''] : [['c-img-sized', ...$classes], implode(';', $style)];
     }
 
     private function gallery(array $node, array $state): string
@@ -1276,10 +1291,10 @@ final class NodeRenderer
     {
         $props = $node['props'];
         $catalog = Icons::catalog();
-        $size = (int) $props['size'];
+        $size = $this->svgSize($props['size']);
         $svg = static fn(?array $icon, string $mode): string => $icon !== null
-            ? '<svg class="c-theme-icon c-theme-icon-' . $mode . '" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="' . $size . '" height="' . $size
-            . '" fill="currentColor" focusable="false" aria-hidden="true">' . $icon['body'] . '</svg>'
+            ? '<svg class="c-theme-icon c-theme-icon-' . $mode . '" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"' . $size
+            . ' fill="currentColor" focusable="false" aria-hidden="true">' . $icon['body'] . '</svg>'
             : '';
         $label = $props['label'] !== '' ? $props['label'] : Messages::get('dark_mode', $this->ctx->htmlLang());
         $text = $props['show_label'] ? '<span>' . Security::e($label) . '</span>' : '';
@@ -2168,8 +2183,7 @@ final class NodeRenderer
 
         // The browser picks the file from srcset by how wide the image is shown.
         [$src, $candidates] = $this->imageCandidates($item);
-        $maxWidth = (int) ($props['max_width'] ?? 0);
-        $slot = $maxWidth > 0 ? $this->narrowSlot($this->slot($state), [], (float) $maxWidth) : $this->slot($state);
+        $slot = $this->boundedSlot($this->slot($state), $props['max_width'] ?? 0);
         $srcset = count($candidates) > 1
             ? ' srcset="' . Security::e(implode(', ', $candidates)) . '" sizes="' . Security::e($this->sizesAttribute($slot)) . '"'
             : '';
@@ -2244,6 +2258,21 @@ final class NodeRenderer
         }
 
         return $slot;
+    }
+
+    /** $slot held to an image's maximum width. Heights of the screen say nothing about its width, so they leave it as it is. */
+    private function boundedSlot(array $slot, int|string $max): array
+    {
+        [$number, $unit] = Length::parse($max) ?? [0.0, ''];
+        if ($number <= 0) return $slot;
+
+        return match ($unit) {
+            'px' => $this->narrowSlot($slot, [], $number),
+            'rem' => $this->narrowSlot($slot, [], $number * (float) ($this->ctx->theme()['base_size'] ?? 16)),
+            '%' => $this->narrowSlot($slot, array_fill_keys(array_keys($slot), $number / 100)),
+            'vw' => array_map(static fn(array $device): array => [min($device[0], $number / 100), $device[1]], $slot),
+            default => $slot,
+        };
     }
 
     /** One cell of a .c-grid with $columns columns: one per row on phones, two on tablets. */

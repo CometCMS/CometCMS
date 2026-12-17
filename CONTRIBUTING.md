@@ -60,6 +60,8 @@ make test
 
 After `npm run web:build`, run `node tests/browser/builder-settings.mjs` to check the builder's settings cog, default hover outlines, hierarchy opt-in, account persistence, save failures and keyboard focus. It uses an isolated temporary installation and Chrome/Chromium (`CHROME_BIN` may override the executable).
 
+After `npm run web:build`, run `node tests/browser/element-sizes.mjs` to check element sizes in other units than px (images, icons, the theme toggle and section dividers), both in the builder's unit picker and as rendered. It uses the same isolated setup.
+
 That command lints PHP and Vue files, runs the Composer-free backend tests in `tests/php`, and runs the Vue/Vite unit tests with Vitest. For the same verification CI performs before a release build, run:
 
 ```bash

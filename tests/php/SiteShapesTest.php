@@ -42,9 +42,9 @@ test('sections render dividers behind their content in the theme color and leave
     $html = $renderer->render(LayoutSchema::normalize([$section]));
 
     assert_true(str_contains($html, 'c-section c-section-contained c-has-shape'));
-    assert_true(str_contains($html, '<div class="c-shape c-shape-top c-fg-background" style="--c-shape-h:120" aria-hidden="true"><svg viewBox="0 0 1200 120" preserveAspectRatio="none"'));
+    assert_true(str_contains($html, '<div class="c-shape c-shape-top c-fg-background" style="--c-shape-h:120px" aria-hidden="true"><svg viewBox="0 0 1200 120" preserveAspectRatio="none"'));
     // A width of its own draws the shape as a repeating mask, without the inline SVG.
-    assert_true(str_contains($html, '<div class="c-shape c-shape-bottom c-fg-primary c-shape-tiled" style="--c-shape-h:80;--c-shape-w:200;--c-m-shape-h:30;--c-m-shape-w:150;--c-shape-mask:url(data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox'));
+    assert_true(str_contains($html, '<div class="c-shape c-shape-bottom c-fg-primary c-shape-tiled" style="--c-shape-h:80px;--c-shape-w:200;--c-m-shape-h:30px;--c-m-shape-w:150;--c-shape-mask:url(data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox'));
     assert_true(str_contains($html, '%3C%2Fsvg%3E)" aria-hidden="true"></div>'));
     // Inverted: the whole box with the shape cut out; at the bottom that already faces its edge, so it is only flipped sideways.
     assert_true(str_contains(Shapes::dividerSvg('curve', 'bottom', true, true), 'd="M0,0H1200V120H0ZM0,0Q600,240 1200,0Z" transform="matrix(-1 0 0 1 1200 0)"'));

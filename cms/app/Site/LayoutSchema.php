@@ -168,6 +168,12 @@ final class LayoutSchema
     /** Upper bound of an image element's width options, in pixels. */
     public const MAX_IMAGE_WIDTH = 2400;
 
+    /** Units of sizes besides px. Captions have a font size of their own, so image widths offer no em. */
+    private const IMAGE_UNITS = ['%', 'rem', 'vw', 'vh', 'svh', 'dvh'];
+    private const DIVIDER_UNITS = ['%', 'rem', 'em', 'vw', 'vh', 'svh', 'dvh'];
+    /** An icon is as wide as its wrapper, so it has no width to take a percentage of. */
+    private const ICON_UNITS = ['rem', 'em', 'vw', 'vh', 'svh', 'dvh'];
+
     /** Focal points for background images and cropped images. */
     public const POSITIONS = ['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom', 'bottom-right'];
 
@@ -432,7 +438,7 @@ final class LayoutSchema
             // An empty label uses the visitor's language.
             'modal_close' => [
                 'icon' => ['type' => 'icon', 'options' => Icons::names(), 'default' => 'mdi:close'],
-                'size' => ['type' => 'int', 'min' => 12, 'max' => 96, 'unit' => 'px', 'default' => 24],
+                'size' => Length::spec(12, 96, 24, self::ICON_UNITS),
                 'variant' => ['type' => 'enum', 'options' => ['plain', 'outline', 'filled'], 'default' => 'plain'],
                 'show_label' => ['type' => 'bool', 'default' => false],
                 'label' => ['type' => 'string', 'max' => 120, 'default' => ''],
@@ -473,9 +479,9 @@ final class LayoutSchema
                 'ratio' => $ratio,
                 'fit' => $fit,
                 'position' => $position,
-                // Rendered width bounds in pixels; 0 leaves that side to the image and its column.
-                'min_width' => ['type' => 'int', 'min' => 0, 'max' => self::MAX_IMAGE_WIDTH, 'slider_max' => 1000, 'unit' => 'px', 'default' => 0],
-                'max_width' => ['type' => 'int', 'min' => 0, 'max' => self::MAX_IMAGE_WIDTH, 'slider_max' => 1000, 'unit' => 'px', 'default' => 0],
+                // Rendered width bounds; 0 leaves that side to the image and its column.
+                'min_width' => Length::spec(0, self::MAX_IMAGE_WIDTH, 0, self::IMAGE_UNITS, 1000),
+                'max_width' => Length::spec(0, self::MAX_IMAGE_WIDTH, 0, self::IMAGE_UNITS, 1000),
                 'link' => ['type' => 'link', 'default' => ['type' => 'none']],
             ],
             'video' => [
@@ -550,10 +556,10 @@ final class LayoutSchema
             ],
             'icon' => [
                 'icon' => ['type' => 'icon', 'options' => Icons::names(), 'default' => 'mdi:star-outline'],
-                'size' => ['type' => 'int', 'min' => 12, 'max' => 240, 'unit' => 'px', 'default' => 48],
+                'size' => Length::spec(12, 240, 48, self::ICON_UNITS),
                 'shape' => ['type' => 'enum', 'options' => ['none', 'circle', 'square', 'squircle'], 'default' => 'none'],
                 'shape_color' => ['type' => 'color', 'options' => Theme::COLOR_KEYS, 'default' => 'surface'],
-                'shape_padding' => ['type' => 'int', 'min' => 0, 'max' => 120, 'unit' => 'px', 'default' => 16],
+                'shape_padding' => Length::spec(0, 120, 16, self::ICON_UNITS),
                 // Visible text beside the icon; 'label' stays the accessible name of the icon alone.
                 'text' => ['type' => 'string', 'max' => 300, 'default' => ''],
                 'text_position' => ['type' => 'enum', 'options' => ['end', 'start', 'bottom', 'top'], 'default' => 'end'],
@@ -637,7 +643,7 @@ final class LayoutSchema
             'theme_toggle' => [
                 'light_icon' => ['type' => 'icon', 'options' => Icons::names(), 'default' => 'mdi:white-balance-sunny'],
                 'dark_icon' => ['type' => 'icon', 'options' => Icons::names(), 'default' => 'mdi:weather-night'],
-                'size' => ['type' => 'int', 'min' => 12, 'max' => 96, 'unit' => 'px', 'default' => 20],
+                'size' => Length::spec(12, 96, 20, self::ICON_UNITS),
                 'variant' => ['type' => 'enum', 'options' => ['plain', 'outline', 'filled'], 'default' => 'plain'],
                 'show_label' => ['type' => 'bool', 'default' => false],
                 'label' => ['type' => 'string', 'max' => 120, 'default' => ''],
@@ -652,7 +658,7 @@ final class LayoutSchema
         return [
             'divider_' . $edge => ['type' => 'enum', 'options' => Shapes::dividers(), 'default' => 'none', 'picker' => 'divider', 'edge' => $edge],
             'divider_' . $edge . '_color' => ['type' => 'color', 'options' => Theme::COLOR_KEYS, 'default' => 'background'],
-            'divider_' . $edge . '_height' => ['type' => 'int', 'min' => 10, 'max' => 500, 'slider_max' => 300, 'unit' => 'px', 'default' => 80],
+            'divider_' . $edge . '_height' => Length::spec(10, 500, 80, self::DIVIDER_UNITS, 300),
             'divider_' . $edge . '_width' => ['type' => 'int', 'min' => 20, 'max' => 400, 'unit' => '%', 'default' => 100],
             'divider_' . $edge . '_flip' => ['type' => 'bool', 'default' => false],
             'divider_' . $edge . '_invert' => ['type' => 'bool', 'default' => false],
@@ -1827,6 +1833,7 @@ final class LayoutSchema
             'set' => array_values(array_intersect($spec['options'], array_map('strval', is_array($value) ? $value : []))),
             'bool' => is_bool($value) ? $value : (bool) $default,
             'int' => is_numeric($value) ? max($spec['min'], min($spec['max'], (int) $value)) : $default,
+            'length' => Length::normalize($spec, $value),
             'font' => in_array($value, ['', 'body', 'heading'], true) || FontRegistry::validId($value) ? $value : $default,
             'string' => is_scalar($value) ? trim(Text::limit(str_replace(["\r", "\n"], ' ', (string) $value), $spec['max'] ?? 200)) : $default,
             'text' => is_scalar($value) ? trim(Text::limit(str_replace(["\r\n", "\r"], "\n", (string) $value), $spec['max'] ?? 2000)) : $default,

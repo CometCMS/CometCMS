@@ -732,6 +732,7 @@ final class PageBuilderTools
         $valid = match ($type) {
             'bool' => is_bool($value),
             'int' => is_int($value),
+            'length' => is_int($value) || is_string($value),
             default => is_string($value),
         };
         if (!$valid) $this->invalid($path, 'Wrong value type; inspect get_builder_schema(kind).');
@@ -786,6 +787,8 @@ final class PageBuilderTools
             'enum', 'set' => 'Use ' . (($spec['type'] === 'set') ? 'a list of: ' : 'one of: ') . implode(', ', array_map(static fn(string $option): string => $option === '' ? '"" (default)' : $option, $spec['options'])) . '.',
             'color' => 'Use one of: ' . implode(', ', array_filter($spec['options'])) . ', or "" (default).',
             'int' => 'Use an integer from ' . $spec['min'] . ' to ' . $spec['max'] . '.',
+            'length' => 'Use an integer number of pixels from ' . $spec['units']['px']['min'] . ' to ' . $spec['units']['px']['max'] . ', or a string with another unit and at most two decimals, such as "20' . array_keys($spec['units'])[1] . '": '
+                . implode(', ', array_map(static fn(string $unit, array $bounds): string => $bounds['min'] . '–' . $bounds['max'] . $unit, array_slice(array_keys($spec['units']), 1), array_slice(array_values($spec['units']), 1))) . '.',
             'string' => 'Use plain text of at most ' . ($spec['max'] ?? 200) . ' characters, without line breaks.',
             'html' => 'Use HTML with only these tags: ' . implode(', ', array_keys(HtmlSanitizer::ALLOWED_TAGS)) . '; no style or event attributes (span/div take class).',
             'conditions' => 'Use {match: "all"|"any", conditions: [{field: {type: "reference", source, path}, op, value}]}; references take no filters, and empty/not_empty take no value.',
