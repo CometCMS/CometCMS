@@ -91,13 +91,13 @@
 
     <ul v-if="hasChildren && expanded" role="group">
       <BuilderOutlineNode
-        v-for="(child, index) in node.children"
+        v-for="(child, index) in children"
         :key="child.id"
         :node="child"
         :depth="depth + 1"
         :ancestor-guides="[...ancestorGuides, !last]"
         :first="index === 0"
-        :last="index === node.children.length - 1"
+        :last="index === children.length - 1"
       />
     </ul>
   </li>
@@ -108,7 +108,7 @@ import { computed, inject, nextTick, ref, watch } from "vue";
 import { Icon } from "@iconify/vue";
 import { nodeIcon } from "./kindIcons.js";
 import KindIcon from "./KindIcon.vue";
-import { contains, findNode } from "../../../composables/layoutTree.js";
+import { contains, findNode, singleGrid } from "../../../composables/layoutTree.js";
 import { useFieldTypeMeta } from "../../../composables/useFieldTypeMeta.js";
 import { useSiteBuilder } from "../../../composables/useSiteBuilder.js";
 import { useI18n } from "../../../i18n/index.js";
@@ -133,7 +133,11 @@ const renaming = ref(false);
 const draftName = ref("");
 const nameInput = ref(null);
 
-const hasChildren = computed(() => (props.node.children?.length ?? 0) > 0);
+const children = computed(() => {
+  const grid = singleGrid(props.node);
+  return grid && grid.id !== builder.selectedId.value ? grid.children : props.node.children ?? [];
+});
+const hasChildren = computed(() => children.value.length > 0);
 const isSelected = computed(() => builder.selectedId.value === props.node.id);
 const isHovered = computed(() => builder.hoverId.value === props.node.id);
 const isContainer = computed(() => builder.isDropContainer(props.node));

@@ -57,16 +57,19 @@ try {
     if (response.status() >= 400 && !/favicon|\/api\/(?:admin\/)?(?:me|session|auth)/.test(response.url())) errors.push(`${response.status()} ${response.url()}`);
   });
 
+  await page.addInitScript(() => localStorage.setItem('cometcms-builder-guide-seen', '1'));
   await page.goto(`${origin}/admin`);
   await page.locator('#login-username').fill('bg-admin');
   await page.locator('#login-password').fill('bg-test-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/dashboard$/);
   await page.goto(`${origin}/admin/page-builder/builder/layout/home/detail`);
-  await page.locator('[role="dialog"][aria-labelledby^="builder-guide-"] button[aria-label="Collapse panel"]').click({ timeout: 5000 }).catch(() => {});
+  const add = page.getByRole('button', { name: 'Add', exact: true });
+  await add.waitFor();
+  if (await add.getAttribute('aria-pressed') !== 'true') await add.click();
 
   // The palette offers each background as a section, and the deprecated containers no longer.
-  const effects = page.locator('section', { has: page.getByRole('button', { name: 'Effect sections', exact: true }) });
+  const effects = page.locator('section', { has: page.getByRole('button', { name: 'Effect containers', exact: true }) });
   await effects.getByRole('button', { name: /^Water Ripple/ }).first().waitFor();
   for (const name of ['Deep Space', 'Futuristic Grid', 'Geometric Forms', 'Soft Lights', 'Water Ripple', 'Drifting Ripple']) {
     assert.equal(await effects.getByRole('button', { name: new RegExp(`^${name}`) }).count(), 1, `Palette offers ${name}`);
@@ -80,6 +83,11 @@ try {
   assert.match(await layer.first().getAttribute('class'), /c-block-cometcms__water-ripple/);
   // The script mounts in the preview too.
   await frame.locator('.c-block-cometcms__water-ripple canvas.cometcms-ripple__canvas').waitFor();
+
+  // The container exposes the grid settings directly, with optional access to the inner layer.
+  await page.getByRole('button', { name: 'Edit inner grid', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Add another grid', exact: true }).waitFor();
+  await page.getByText('Gap between columns', { exact: true }).waitFor();
 
   // Switch the background in the inspector: the new one draws with its own props.
   await page.getByRole('tab', { name: 'Style' }).click();
@@ -102,6 +110,7 @@ try {
 
   // Content goes on the section's own column, over the background.
   await page.getByRole('tab', { name: 'Content' }).click();
+  if (await add.getAttribute('aria-pressed') !== 'true') await add.click();
   await page.locator('button').filter({ hasText: /^Heading$/ }).first().click();
   await frame.locator('section.c-has-bg-fx .c-col .c-el-heading').waitFor();
 
@@ -116,6 +125,7 @@ try {
   const published = page.locator('section.c-section.c-has-bg-fx');
   await published.locator('> .c-background-fx.c-block-cometcms__water-ripple canvas.cometcms-ripple__canvas').waitFor();
   assert.equal(await published.locator('.c-col .c-el-heading').count(), 1, 'Published content sits on the background');
+  assert.equal(await published.locator('.c-row').count(), 1, 'Adding a heading reuses the container grid');
   const box = await published.boundingBox();
   assert.ok(box.height >= 1000 * 0.5 - 1, 'The palette section starts half the screen tall');
   const painted = await published.locator('canvas').evaluate((canvas) => {

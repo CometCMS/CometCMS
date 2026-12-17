@@ -248,7 +248,7 @@ describe('builder section minimum height', () => {
       expect(html.match(/ checked/g)).toHaveLength(1)
       expect(html).toContain(`value="${value}" checked`)
       for (const label of ['Auto', '25%', '50%', '75%', '100%']) expect(html).toContain(`>${label}</span>`)
-      expect(html).toContain('Percentage of screen height. Content can make the section taller.')
+      expect(html).toContain('Percentage of screen height. Content can make the container taller.')
       expect(html).not.toContain('<select')
     }
   })

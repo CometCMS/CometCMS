@@ -1089,7 +1089,7 @@ final class McpServer
 
     private function version(): string
     {
-        return function_exists('comet_version') ? \comet_version() : (string) $this->config('app.version', '2.0.1');
+        return function_exists('comet_version') ? \comet_version() : (string) $this->config('app.version', '2.3.0');
     }
 }
 

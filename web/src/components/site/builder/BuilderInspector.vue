@@ -138,6 +138,9 @@
         <Icon :icon="DEVICE_ICONS[builder.device.value]" class="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{{ t(`site.override.deviceHint.${builder.device.value}`) }}</span>
       </p>
+      <button v-if="grid && (!builder.constrained.value || builder.styling.value)" type="button" class="btn-secondary btn-sm" @click="builder.select(grid.id)">
+        <Icon icon="mdi:view-grid-outline" class="mr-1 h-4 w-4" />{{ t('site.builder.editGrid') }}
+      </button>
       <template v-if="isInstance">
         <div class="rounded-lg bg-slate-50 px-3 py-3 text-xs text-slate-600 ring-1 ring-slate-200">
           <p v-if="!component" class="text-amber-800">{{ t("site.component.missingHint") }}</p>
@@ -216,7 +219,21 @@
         <BuilderControl v-for="key in visibleProps.filter(key => propSpec[key]?.localized)" :key="node.id + key" :node="node" :name="key" :def="propSpec[key]" :value="node.props[key]" :variants="false" @update="builder.updateValue(node.id, 'props', key, $event)" />
       </template>
       <template v-else-if="tab === 'content'">
-        <ColumnLayoutPicker v-if="['row', 'column'].includes(node.kind) && !builder.isCard(node)" :node="node" />
+        <ColumnLayoutPicker v-if="showColumns" :node="node" />
+        <template v-if="grid">
+          <BuilderControl
+            v-for="(def, key) in builder.spec.value.kinds.row.props"
+            :key="grid.id + key"
+            :node="grid"
+            :name="key"
+            :def="def"
+            :value="builder.viewValue(grid, 'props', key)"
+            @update="builder.editValue(grid.id, 'props', key, $event)"
+          />
+        </template>
+        <button v-if="node.kind === 'section'" type="button" class="btn-secondary btn-sm" :disabled="builder.translating.value" @click="builder.insert(builder.make('row'), node.id)">
+          <Icon icon="mdi:plus" class="mr-1 h-4 w-4" />{{ t('site.builder.addGrid') }}
+        </button>
         <div v-if="fieldWarning" class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200">
           {{ fieldWarning }}
         </div>
@@ -447,7 +464,7 @@ import SegmentedControl from "../SegmentedControl.vue";
 import { DEVICE_ICONS, STATE_ICONS } from "./controlOptions.js";
 import { nodeIcon } from "./kindIcons.js";
 import KindIcon from "./KindIcon.vue";
-import { COMPONENT, findNode, hasBackgroundEffect, locate } from "../../../composables/layoutTree.js";
+import { COMPONENT, findNode, hasBackgroundEffect, locate, singleGrid } from "../../../composables/layoutTree.js";
 import { FRAME_DEFAULT, FRAME_NONE, frameLabel } from "../../../composables/templates.js";
 import { useBuilderBreadcrumbs } from "../../../composables/useBuilderBreadcrumbs.js";
 import { useSiteBuilder } from "../../../composables/useSiteBuilder.js";
@@ -515,6 +532,12 @@ const OPEN_STYLE_GROUPS = ["button", "icon", "spacing", "text"];
 const expandedStyleGroups = ref(Object.fromEntries(STYLE_GROUPS.map(({ key }) => [key, OPEN_STYLE_GROUPS.includes(key)])));
 
 const node = computed(() => builder.selected.value);
+const grid = computed(() => singleGrid(node.value));
+const showColumns = computed(() => {
+  const current = node.value;
+  if (current.kind === "section") return !!grid.value || !current.children.length;
+  return ["row", "column"].includes(current.kind) && !builder.isCard(current);
+});
 /** A closed Conditional group still tells that the element has conditions. */
 function groupTitle(group) {
   const count = group.key === "conditions" ? node.value?.style?.visible_if?.conditions?.length ?? 0 : 0;

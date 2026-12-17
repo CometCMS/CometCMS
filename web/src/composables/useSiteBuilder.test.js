@@ -3,7 +3,7 @@ import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 import { createSiteBuilder } from './useSiteBuilder.js'
 import { fieldGroups, reference } from './smartValues.js'
-import { findNode, resolveDrop } from './layoutTree.js'
+import { findNode, resolveDrop, sectionPreset, singleGrid } from './layoutTree.js'
 
 describe('builder tabs', () => {
   it('edits normal elements inside tabs, supports history and duplicates panel IDs safely', async () => {
@@ -1227,5 +1227,51 @@ describe('page editing modes', () => {
     expect(original.children).toHaveLength(1)
     builder.remove(instance.id)
     expect(builder.nodes.value).toEqual([original])
+  })
+})
+
+describe('container editing', () => {
+  it('uses the existing grid for columns and elements and preserves independent styling', async () => {
+    const builder = await builderFixture()
+    const container = builder.nodes.value[0]
+    const grid = singleGrid(container)
+    const column = grid.children[0]
+    grid.style = { background: 'muted' }
+    container.style = { background: 'accent' }
+    builder.select(column.id)
+    builder.selectParent()
+    expect(builder.selected.value).toBe(container)
+    const heading = builder.make('heading')
+    expect(builder.insert(heading)).toBe(true)
+    expect(column.children.at(-1).id).toBe(heading.id)
+    builder.drag.value = { source: 'palette', create: () => builder.make('column') }
+    expect(builder.dropAt(container.id, 'inside')).toBe(true)
+    expect(grid.children).toHaveLength(2)
+    builder.setColumns(container.id, [4, 8])
+    expect(grid.children[1].props.span.tablet).toBe(8)
+    expect(singleGrid(container)).toBe(grid)
+    expect(grid.style.background).toBe('muted')
+    expect(container.style.background).toBe('accent')
+  })
+
+  it('creates sibling containers, nested containers and explicit independent grids', async () => {
+    const builder = await builderFixture()
+    const spec = builder.spec.value
+    spec.max_row_depth = 3
+    spec.kinds.column.children.push('row')
+    const container = builder.nodes.value[0]
+    const grid = singleGrid(container)
+    const column = grid.children[0]
+    expect(builder.insert(sectionPreset(spec, [6, 6]), container.id)).toBe(true)
+    expect(builder.nodes.value).toHaveLength(2)
+    expect(builder.insert(sectionPreset(spec, [4, 8]), column.id)).toBe(true)
+    expect(column.children.at(-1).kind).toBe('row')
+    expect(builder.editorParent(column.children.at(-1).children[0].id)).toBe(column.children.at(-1))
+    expect(builder.insert(builder.make('row'), container.id)).toBe(true)
+    expect(singleGrid(container)).toBeNull()
+    expect(builder.editorParent(column.id)).toBe(grid)
+    builder.undo()
+    expect(singleGrid(builder.nodes.value[0]).id).toBe(grid.id)
+    expect(singleGrid({ kind: 'section', children: [{ kind: 'component', props: { root: 'row' } }] })).toBeNull()
   })
 })

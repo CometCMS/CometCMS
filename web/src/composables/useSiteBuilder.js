@@ -35,6 +35,7 @@ import {
   removeNode,
   resolveDrop,
   sectionPreset,
+  singleGrid,
   shiftNode,
   stackColumns,
   templateCollection,
@@ -392,7 +393,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
     return node?.kind === 'field' && !isInsideTemplate(nodes.value, node.id) && fieldConfig(node)?.type === 'repeater'
   }
 
-  const dropOptions = { isTemplateField }
+  const dropOptions = { isTemplateField, get sectionRoot() { return rootKind.value === 'section' } }
 
   /** Drop containers: structure, tabs, item templates, content areas, the modal panel and lists without a card yet. */
   function isDropContainer(node) {
@@ -842,8 +843,15 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   }
 
   function selectParent() {
-    const where = selectedId.value ? locate(nodes.value, selectedId.value) : null
-    if (where?.parent) selectedId.value = where.parent.id
+    const parent = editorParent(selectedId.value)
+    if (parent) select(parent.id)
+  }
+
+  function editorParent(id) {
+    const parent = id ? locate(nodes.value, id)?.parent : null
+    if (parent?.kind !== 'row') return parent
+    const outer = locate(nodes.value, parent.id)?.parent
+    return singleGrid(outer) ? outer : parent
   }
 
   /** The column row a section, row or column belongs to (a section's first row). */
@@ -1294,6 +1302,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
     if (node.kind === COMPONENT) return componentOf(node)?.name ?? t('site.component.missing')
     if (node.kind === AREA_CONTENT) return areaOf(node)?.name || kindLabel(COMPONENT_AREA)
     if (isCard(node)) return t('site.kind.card')
+    if (node.kind === 'row' && locate(nodes.value, node.id)?.parent?.kind === 'section') return t('site.builder.innerGrid')
     if (isStacked(node)) return t(`site.kind.${node.kind}Stacked`)
     return kindLabel(node.kind)
   }
@@ -1349,7 +1358,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
         return layout.stacked ? t('site.builder.stacked') : layout.spans.join(' + ')
       }
       case 'section':
-        return t(`site.option.${props.width ?? 'contained'}`)
+        return singleGrid(node) ? nodeSummary(singleGrid(node)) : t(`site.option.${props.width ?? 'contained'}`)
       case COMPONENT:
         return t('site.component.instanceOf', { kind: kindLabel(props.root) })
       case PAGE_CONTENT:
@@ -1366,7 +1375,7 @@ export function createSiteBuilder({ t, componentApi = {}, templateApi = {}, fiel
   const api = {
     nodes, spec, type, types, pageTypes, sharedField, combinedType, menus, forms, settings, selectedId, selectedCell, selected, hoverId, cssPicker, nestedRow, drag,
     isDirty, canUndo, canRedo, savedSnapshot,
-    load, loadRevision, markSaved, mutate, linkedChanged, rebaseLinked, undo, redo, select, selectParent,
+    load, loadRevision, markSaved, mutate, linkedChanged, rebaseLinked, undo, redo, select, selectParent, editorParent,
     currentAvailable, locale, translating, defaultLocale, valueFor, translationState, resetTranslation, hasSyntaxErrors,
     subfieldsOf, templateOwner, fieldConfig, isTemplateField, isDropContainer, typeFields, entryContext,
     customizeCard, resetCard, isCard,

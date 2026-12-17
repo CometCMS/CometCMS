@@ -286,7 +286,7 @@ const fields = computed(() => availableFields.value.filter((field) => matches(
 )));
 
 function create(kind) {
-  return builder.make(kind);
+  return kind === "row" ? sectionPreset(builder.spec.value, [12]) : builder.make(kind);
 }
 
 function fieldNode(field) {

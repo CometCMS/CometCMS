@@ -3,7 +3,7 @@
 return [
     'app' => [
         'name' => 'CometCMS',
-        'version' => '2.0.1',
+        'version' => '2.3.0',
         'debug' => false,
         'timezone' => 'UTC',
     ],

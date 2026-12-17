@@ -85,3 +85,17 @@ describe('builder breadcrumbs', () => {
     expect(ids()).toEqual(['section', 'card', 'heading'])
   })
 })
+
+it('hides the sole grid unless explicitly selected and shows independent grids', () => {
+  const { nodes, selectedId, ids } = setup()
+  const section = nodes.value[0]
+  section.kind = 'section'
+  section.children = [{ id: 'grid', kind: 'row', children: section.children }]
+  expect(ids()).toEqual(['section', 'column', 'heading'])
+  selectedId.value = 'grid'
+  expect(ids()).toEqual(['section', 'grid', 'column', 'heading'])
+  selectedId.value = 'section'
+  expect(ids()).toEqual(['section', 'column', 'heading'])
+  section.children.push({ id: 'second', kind: 'row', children: [] })
+  expect(ids()).toEqual(['section', 'grid', 'column', 'heading'])
+})

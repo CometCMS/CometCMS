@@ -18,7 +18,7 @@ import SitePreviewFrame from "../SitePreviewFrame.vue";
 import { PREVIEW_KEEP } from "../../../composables/previewDocument.js";
 import { templatePartBounds } from "../../../composables/builderTemplateParts.js";
 import { cssCanvasTarget } from "../../../composables/cssCanvasPicker.js";
-import { findNode, isStructure } from "../../../composables/layoutTree.js";
+import { findNode, isStructure, singleGrid } from "../../../composables/layoutTree.js";
 import { isReference } from "../../../composables/smartValues.js";
 import { MAX_ROWS, isMultiCell, parseTsv, pasteAt } from "../../../composables/tableGrid.js";
 import { useSiteBuilder } from "../../../composables/useSiteBuilder.js";
@@ -807,7 +807,7 @@ function applyHover() {
   const el = element(builder.hoverId.value);
   if (!el) return;
   const highlight = (node) => {
-    if (node.dataset.node !== builder.selectedId.value) node.setAttribute("data-builder-hover", "");
+    if (node.dataset.node !== builder.selectedId.value && editorTarget(node) === node) node.setAttribute("data-builder-hover", "");
   };
   if (props.showParentOutlines) forEachNodeAround(el, highlight);
   else highlight(el);
@@ -852,11 +852,21 @@ function positionFor(id) {
   return toViewport(rect.left + 12, Math.max(rect.top, 0) + 12);
 }
 
+// Keep the real grid in the preview for sizing, styling and responsive layout.
+function editorTarget(target) {
+  const el = target.closest?.("[data-node]");
+  if (el?.dataset.kind !== "row" || el.dataset.node === builder.selectedId.value) return el;
+  const parent = el.parentElement?.closest("[data-node]");
+  if (parent?.dataset.kind !== "section") return el;
+  const grid = singleGrid(findNode(builder.nodes.value, parent.dataset.node));
+  return grid?.id === el.dataset.node ? parent : el;
+}
+
 function onContextMenu(event) {
   if (builder.cssPicker.value) { event.preventDefault(); return; }
   // The browser's own menu offers spelling and clipboard while editing text.
   if (inlineEdit?.target.contains(event.target)) return;
-  const el = event.target.closest?.("[data-node]");
+  const el = editorTarget(event.target);
   if (!el) return;
   event.preventDefault();
   selectedFromCanvas = true;
@@ -935,7 +945,7 @@ function onClick(event) {
     emit("select-template-part", "section");
     return;
   }
-  const el = event.target.closest?.("[data-node]");
+  const el = editorTarget(event.target);
   const part = templatePartAt(event.target);
   selectedFromCanvas = true;
   builder.select(part ? null : el?.dataset.node ?? null);
@@ -954,7 +964,7 @@ function onClick(event) {
 function onDoubleClick(event) {
   if (builder.cssPicker.value) return;
   if (inlineEdit || resizing) return;
-  const el = event.target.closest?.("[data-node]");
+  const el = editorTarget(event.target);
   const node = el && findNode(builder.nodes.value, el.dataset.node);
   const fields = node ? entryFieldsShown(node) : [];
   if (fields.length) {
@@ -1159,7 +1169,7 @@ function onMouseOver(event) {
   }
   hoveredTemplatePart = templatePartAt(event.target);
   applyTemplatePartHover();
-  const el = event.target.closest?.("[data-node]");
+  const el = editorTarget(event.target);
   builder.hoverId.value = el?.dataset.node ?? null;
 }
 
@@ -1167,7 +1177,7 @@ function onDragStart(event) {
   if (builder.cssPicker.value) { event.preventDefault(); return; }
   const el = event.target.closest?.(".cometcms-badge-label")
     ? element(builder.selectedId.value)
-    : event.target.closest?.("[data-node]");
+    : editorTarget(event.target);
   if (!el) return;
   if (builder.constrained.value && builder.isLockedRoot(el.dataset.node)) { event.preventDefault(); return; }
   showResizeEdge(null);
@@ -1479,7 +1489,7 @@ function nearestPin(el, unit) {
 /** The node under the pointer and where a drop would go relative to it. */
 function computeTarget(event) {
   const drag = builder.drag.value;
-  let el = event.target.closest?.("[data-node]");
+  const el = editorTarget(event.target);
 
   // Never drop a node into itself.
   if (el && drag?.source === "move") {

@@ -142,8 +142,8 @@ const contentRef = ref(null);
 /** Mirrors the outline colors in BuilderCanvas. */
 const STRUCTURE = [
   { kind: "section", color: "#4b5fc8", depth: 0 },
-  { kind: "row", color: "#4c8a2b", depth: 1 },
-  { kind: "column", color: "#b7653e", depth: 2 },
+  { kind: "column", color: "#b7653e", depth: 1 },
+  { kind: "element", color: "#2563eb", depth: 2 },
   { kind: "component", color: "#8650b1", dashed: true, depth: 0 },
 ];
 

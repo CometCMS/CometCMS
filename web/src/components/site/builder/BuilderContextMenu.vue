@@ -6,7 +6,7 @@
       role="menu"
       tabindex="-1"
       :aria-label="builder.nodeLabel(node)"
-      class="fixed z-[60] w-72 overflow-hidden rounded-xl border border-slate-200 bg-white text-sm shadow-2xl ring-1 ring-black/5 focus:outline-none"
+      class="fixed z-[60] max-h-[calc(100vh-1rem)] w-72 overflow-y-auto rounded-xl border border-slate-200 bg-white text-sm shadow-2xl ring-1 ring-black/5 focus:outline-none"
       :style="{ left: `${position.x}px`, top: `${position.y}px` }"
       @keydown="onKeydown"
     >
@@ -59,7 +59,7 @@ import BuilderControl from "./BuilderControl.vue";
 import ColumnLayoutPicker from "./ColumnLayoutPicker.vue";
 import { nodeIcon } from "./kindIcons.js";
 import KindIcon from "./KindIcon.vue";
-import { COMPONENT, findNode, isStructure, locate } from "../../../composables/layoutTree.js";
+import { COMPONENT, findNode, isStructure, singleGrid } from "../../../composables/layoutTree.js";
 import { useSiteBuilder } from "../../../composables/useSiteBuilder.js";
 import { useI18n } from "../../../i18n/index.js";
 
@@ -87,9 +87,8 @@ const position = ref({ x: 0, y: 0 });
 
 const menu = computed(() => builder.contextMenu.value);
 const node = computed(() => (menu.value ? findNode(builder.nodes.value, menu.value.id) : null));
-const where = computed(() => (node.value ? locate(builder.nodes.value, node.value.id) : null));
 // Grids pick a preset; columns set their own width.
-const showColumns = computed(() => node.value?.kind === "row");
+const showColumns = computed(() => node.value?.kind === "row" || !!singleGrid(node.value));
 const spanDevice = computed(() => (props.device === "full" ? "desktop" : props.device));
 
 const quick = computed(() => {
@@ -107,7 +106,7 @@ const quick = computed(() => {
 const actions = computed(() => {
   const current = node.value;
   if (!current) return [];
-  const parent = where.value?.parent ?? null;
+  const parent = builder.editorParent(current.id);
   const structure = isStructure(current.kind);
   const instance = current.kind === COMPONENT;
   const locked = builder.isLockedRoot(current.id);
@@ -138,7 +137,7 @@ const actions = computed(() => {
       instance && builder.componentOf(current) && { key: "detach", icon: "mdi:link-variant-off", label: t("site.component.detach"), action: () => builder.detach(current.id) },
     ],
     [
-      structure && {
+      structure && (current.kind !== "section" || !current.children.length || singleGrid(current)) && {
         key: "addColumn",
         icon: stacked ? "mdi:table-row-plus-after" : "mdi:table-column-plus-after",
         label: t(stacked ? "site.menu.addRow" : "site.menu.addColumn"),

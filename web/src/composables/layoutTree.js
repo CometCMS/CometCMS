@@ -342,6 +342,19 @@ export function resolveDrop(spec, nodes, node, targetId, position, options = {})
     const target = where.list[where.index]
 
     if (currentPosition === 'inside') {
+      // A folded container accepts columns in its grid and content in its last
+      // ordinary column. A fresh container preset starts a sibling instead.
+      const grid = singleGrid(target)
+      if (target.kind === 'section' && target.children.length && ADAPTIVE_SECTIONS.has(node) && !options.sectionRoot) {
+        currentPosition = 'after'
+        continue
+      }
+      if (grid && !['section', 'row'].includes(placementKind(node))) {
+        const column = grid.children.at(-1)
+        const destination = placementKind(node) !== 'column' && column?.kind === 'column' ? column : grid
+        const inside = tryPlace(destination, destination.children.length)
+        if (inside) return inside
+      }
       const result = tryPlace(target, target.children?.length ?? 0)
       if (result) return result
       currentPosition = 'after'
@@ -417,6 +430,12 @@ export function presetSpan(span, count) {
   if (count <= 1 || span >= 12) return { mobile: 12, tablet: 0, desktop: 0 }
   if (count === 2) return { mobile: 12, tablet: span, desktop: 0 }
   return { mobile: 12, tablet: 6, desktop: span }
+}
+
+// A reusable grid has its own identity and controls. Only fold a plain, sole grid.
+export function singleGrid(node) {
+  return node?.kind === 'section' && node.children?.length === 1 && node.children[0].kind === 'row'
+    ? node.children[0] : null
 }
 
 /** Section > row > columns preset with the given column spans (desktop). */
