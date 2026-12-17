@@ -43,6 +43,15 @@ const routes = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/spam/:collection',
+    component: () => import('../views/ContentSpamView.vue'),
+    meta: { requiresAuth: true },
+    beforeEnter: (to) => {
+      const auth = useAuthStore()
+      if (auth.user?.role !== 'admin' || !auth.can('site.manage')) return `/content/${to.params.collection}`
+    },
+  },
+  {
     path: '/trash/:collection',
     component: () => import('../views/TrashView.vue'),
     meta: { requiresAuth: true },

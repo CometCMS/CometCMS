@@ -123,6 +123,7 @@ describe('admin navigation', () => {
     ] } }
     expect(navigation.contentTypes.value.map((entry) => entry.name)).toEqual(['pages', 'posts'])
     expect(navigation.isActive(item('content:posts'), '/trash/posts')).toBe(true)
+    expect(navigation.isActive(item('content:posts'), '/spam/posts')).toBe(true)
     expect(item('content:private')).toBeUndefined()
   })
 })

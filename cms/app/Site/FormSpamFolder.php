@@ -78,20 +78,32 @@ final class FormSpamFolder
         }
     }
 
-    public function review(int $page = 1): array
+    public function review(int $page = 1, ?string $type = null): array
     {
-        return $this->store->synchronized(function () use ($page) {
+        return $this->store->synchronized(function () use ($page, $type) {
             $this->prune();
             $paths = glob($this->store->path('items') . '/*.json') ?: [];
             $dates = array_map('filemtime', $paths);
             array_multisort($dates, SORT_DESC, $paths);
             $items = [];
-            foreach (array_slice($paths, (max(1, $page) - 1) * 20, 20) as $path) {
+            $offset = (max(1, $page) - 1) * 20;
+            $total = 0;
+            // Only scoped reviews need to inspect records outside the requested page.
+            if ($type === null) {
+                $total = count($paths);
+                $paths = array_slice($paths, $offset, 20);
+            }
+            foreach ($paths as $path) {
                 $row = $this->store->read('items', basename($path, '.json'));
+                if ($type !== null) {
+                    if (($row['type'] ?? null) !== $type) continue;
+                    $total++;
+                    if ($total <= $offset || count($items) >= 20) continue;
+                }
                 unset($row['original'], $row['files']);
                 $items[] = $row;
             }
-            return ['items' => $items, 'total' => count($paths), 'stats' => $this->store->read('stats') ?? []];
+            return ['items' => $items, 'total' => $total, 'stats' => $type === null ? ($this->store->read('stats') ?? []) : []];
         }, 'folder');
     }
 
@@ -108,7 +120,7 @@ final class FormSpamFolder
                 return;
             }
             $item = preg_match('/^[a-f0-9]{32}$/D', $id) ? $this->store->read('items', $id) : null;
-            if (!$item || !in_array($action, ['restore', 'delete'], true)) throw new ValidationException(['item' => 'Invalid spam item or action.']);
+            if (!$item || ($type !== '' && $item['type'] !== $type) || !in_array($action, ['restore', 'delete'], true)) throw new ValidationException(['item' => 'Invalid spam item or action.']);
             if ($action === 'restore') {
                 if (empty($this->site->types()[$item['type']]['allow_submissions'])) throw new ValidationException(['type' => 'Form no longer available.']);
                 if ($item['original']) $content->recoverSubmission($item['original']);

@@ -76,7 +76,7 @@ export function useNavigation() {
           description: type.label,
           icon: contentTypeIcon(type),
           to: `/content/${type.name}`,
-          match: [`/content/${type.name}`, `/trash/${type.name}`],
+          match: [`/content/${type.name}`, `/trash/${type.name}`, `/spam/${type.name}`],
           type,
         })),
         { key: 'media', label: t('app.nav.media'), icon: 'mdi:image-multiple-outline', to: '/media', match: ['/media'] },

@@ -108,7 +108,18 @@ $token = (new \\CometCMS\\Site\\FormToken($site->workspace()))->issue($form['id'
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await page.locator('summary').filter({ hasText: 'inquiries' }).click();
   await page.getByText('spam@blocked.test').waitFor();
+  await page.goto(origin + '/admin/content/inquiries');
+  await page.getByRole('link', { name: 'Spam folder', exact: true }).click();
+  await page.waitForURL(origin + '/admin/spam/inquiries');
+  await page.getByRole('heading', { name: 'Spam folder for Inquiries' }).waitFor();
+  await page.getByRole('heading', { name: 'Awaiting review (1)' }).waitFor();
+  await page.locator('summary').filter({ hasText: 'Score' }).click();
+  await page.getByText('spam@blocked.test').waitFor();
   await page.getByRole('button', { name: 'Restore as draft' }).click();
+  await page.getByText('No submissions awaiting review.').waitFor();
+  await page.locator('.page-eyebrow').getByRole('link', { name: 'Inquiries' }).click();
+  await page.waitForURL(origin + '/admin/content/inquiries');
+  await page.goto(origin + '/admin/website/forms');
   await page.getByText('No submissions awaiting review.').waitFor();
   await page.locator('#captcha-recaptcha_v3-mode').selectOption('workspace');
   await page.locator('#captcha-recaptcha_v3-site').fill('browser-v3-public');

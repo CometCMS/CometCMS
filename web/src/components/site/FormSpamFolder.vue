@@ -1,10 +1,10 @@
 <template>
   <section class="card space-y-4 p-6">
     <div class="flex items-center justify-between gap-3">
-      <h2 class="card-title">{{ t('spam.folder') }} ({{ folder.total }})</h2>
+      <h2 class="card-title">{{ t(collection ? 'spam.pending' : 'spam.folder') }} ({{ folder.total }})</h2>
       <button type="button" class="btn-secondary" :disabled="busy" @click="load(1)">{{ t('spam.refresh') }}</button>
     </div>
-    <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <dl v-if="!collection" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <div v-for="key in ['accepted','held','blocked','limited']" :key="key" class="rounded-lg bg-slate-50 p-3">
         <dt class="text-xs text-slate-600">{{ t('spam.' + key) }}</dt>
         <dd class="text-lg font-semibold">{{ folder.stats[key] || 0 }}</dd>
@@ -13,7 +13,7 @@
     <p v-if="error" role="alert" class="text-sm text-red-600">{{ error }}</p>
     <p v-else-if="!busy && !folder.total" class="text-sm text-slate-500">{{ t('spam.empty') }}</p>
     <details v-for="item in folder.items" :key="item.id" class="space-y-3 border-t border-slate-200 pt-3 text-sm">
-      <summary class="cursor-pointer font-medium">{{ item.type }} · {{ new Date(item.created_at).toLocaleString() }} · {{ t('spam.score') }} {{ item.score }}</summary>
+      <summary class="cursor-pointer font-medium"><template v-if="!collection">{{ item.type }} · </template>{{ new Date(item.created_at).toLocaleString() }} · {{ t('spam.score') }} {{ item.score }}</summary>
       <div class="flex flex-wrap gap-2">
         <span v-for="(points, key) in item.signals" :key="key" class="badge bg-amber-50 text-amber-800">{{ t('spam.' + key) }} +{{ points }}</span>
       </div>
@@ -43,6 +43,7 @@ import { api, getActiveWorkspace } from '../../api/index.js';
 import { useI18n } from '../../i18n/index.js';
 import { useSiteStore } from '../../stores/site.js';
 
+const props = defineProps({ collection: { type: String, default: '' } });
 const { t } = useI18n();
 const site = useSiteStore();
 const empty = () => ({ items: [], total: 0, stats: {} });
@@ -59,7 +60,7 @@ async function load(next, action = null) {
   try {
     if (action) await api.site.moderateFormSpam(action);
     if (request !== generation || workspace !== getActiveWorkspace()) return;
-    const result = await api.site.formSpam(next);
+    const result = await api.site.formSpam(next, props.collection);
     if (request !== generation || workspace !== getActiveWorkspace()) return;
     folder.value = result.data;
     page.value = next;
@@ -71,9 +72,9 @@ async function load(next, action = null) {
 }
 function moderate(action, id) {
   if (action === 'delete' && !window.confirm(t('spam.confirm'))) return;
-  load(folder.value.items.length === 1 ? Math.max(1, page.value - 1) : page.value, { action, id });
+  load(folder.value.items.length === 1 ? Math.max(1, page.value - 1) : page.value, { action, id, type: props.collection });
 }
-watch(() => site.data, () => {
+watch([() => site.data, () => props.collection], () => {
   folder.value = empty();
   load(1);
 }, { immediate: true });

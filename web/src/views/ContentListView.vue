@@ -34,6 +34,13 @@
         </nav>
 
         <router-link
+          v-if="contentTypeSchema?.allow_submissions && auth.user?.role === 'admin' && auth.can('site.manage')"
+          :to="`/spam/${collection}`" class="btn-secondary">
+          <Icon icon="mdi:alert-octagon-outline" class="h-4 w-4" />
+          {{ t("spam.folder") }}
+        </router-link>
+
+        <router-link
           v-if="trashCount > 0 && (canContent('content.restore', collection) || canContent('content.delete', collection))"
           :to="`/trash/${collection}`" class="btn-secondary">
           <Icon icon="mdi:trash-can-outline" class="h-4 w-4" />

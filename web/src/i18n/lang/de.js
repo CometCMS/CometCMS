@@ -1796,6 +1796,8 @@ const messages = {
   'spam.adaptive': "CAPTCHA nur bei auffälligen Einsendungen unter 90 Punkten anfordern",
   'spam.mark': "Als Spam markieren",
   'spam.markConfirm': "Gespeicherten Eintrag in Spam verschieben? Ungespeicherte Änderungen gehen verloren. Die Aufbewahrungsfrist des Formulars gilt.",
+  'spam.folderFor': 'Spamordner für {name}',
+  'spam.pending': 'Zur Prüfung',
   'spam.folder': "Spamordner",
   'spam.refresh': "Aktualisieren",
   'spam.accepted': "Angenommen",

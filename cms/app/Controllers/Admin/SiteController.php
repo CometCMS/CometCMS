@@ -311,7 +311,11 @@ final class SiteController extends BaseController
     {
         $this->requireUser('admin');
         $this->requirePermission('site.manage', ['resource' => 'site:*']);
-        $this->json(['data' => (new FormSpamFolder($this->site))->review((int) ($_GET['page'] ?? 1))]);
+        $type = $_GET['type'] ?? null;
+        if ($type !== null && (!is_string($type) || !isset($this->site->types()[$type]))) {
+            $this->json(['error' => ['code' => 'not_found', 'message' => 'Content type not found.']], 404);
+        }
+        $this->json(['data' => (new FormSpamFolder($this->site))->review((int) ($_GET['page'] ?? 1), $type)]);
     }
 
     public function moderateFormSpam(): never

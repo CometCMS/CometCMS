@@ -1791,6 +1791,8 @@ const messages = {
     'spam.adaptive': "Only request CAPTCHA for suspicious submissions below 90 points",
     'spam.mark': "Mark as spam",
     'spam.markConfirm': "Move the saved entry to spam? Unsaved edits will be lost. The form’s retention period applies.",
+    'spam.folderFor': 'Spam folder for {name}',
+    'spam.pending': 'Awaiting review',
     'spam.folder': "Spam folder",
     'spam.refresh': "Refresh",
     'spam.accepted': "Accepted",

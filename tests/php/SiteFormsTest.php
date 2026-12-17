@@ -631,3 +631,32 @@ test('form mail is opt-in and only reaches authorized accounts after an accepted
         $cometConfig['mail'] = $before;
     }
 });
+
+test('spam folder filters by content type before pagination and scopes moderation', function (): void {
+    [$site, , $form] = comet_form_test_setup();
+    $folder = new FormSpamFolder($site);
+    $assessment = ['signals' => ['manual' => 0], 'score' => 0];
+    for ($i = 0; $i < 21; $i++) {
+        $folder->hold($form, ['name' => (string) $i], $assessment);
+        $folder->hold([...$form, 'type' => 'other'], ['name' => 'other'], $assessment);
+    }
+    $folder->count('blocked');
+    $first = $folder->review(1, 'inquiries');
+    $second = $folder->review(2, 'inquiries');
+    assert_same(21, $first['total']);
+    assert_same([], $first['stats']);
+    assert_same(20, count($first['items']));
+    assert_same(1, count($second['items']));
+    $items = [...$first['items'], ...$second['items']];
+    assert_same(['inquiries'], array_unique(array_column($items, 'type')));
+    assert_same(21, count(array_unique(array_column($items, 'id'))));
+    $id = $second['items'][0]['id'];
+    foreach (['delete', 'restore'] as $action) {
+        assert_throws(ValidationException::class, fn() => $folder->moderate($action, $id, [], 'other'));
+    }
+    $folder->moderate('delete', $id, [], 'inquiries');
+    assert_same(20, $folder->review(1, 'inquiries')['total']);
+    assert_same(21, $folder->review(1, 'other')['total']);
+    assert_same(41, $folder->review()['total']);
+    assert_same(1, $folder->review()['stats']['blocked']);
+});
