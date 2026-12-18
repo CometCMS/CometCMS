@@ -37,12 +37,12 @@ test('menu variations install alongside essentials and expose persistent menu se
     $installed = comet_menu_variations_install($site);
     assert_same('CometCMS - Menu Variations', $installed['title']);
     assert_same([], $installed['scripts']);
-    assert_same(7, count($installed['blocks']));
+    assert_same(11, count($installed['blocks']));
     foreach ($installed['blocks'] as $name) {
         $kind = 'block:' . $name;
         $spec = LayoutSchema::spec(blocks: $site->blocks())['kinds'][$kind]['props']['navigation'];
         // Every variation reuses the extension's shared menu prop, with its translations.
-        assert_same(['type' => 'menu', 'label' => 'Menu', 'default' => 'main', 'use' => 'navigation', 'l10n' => ['de' => ['label' => 'Menü']]], $spec);
+        assert_same(['type' => 'menu', 'label' => 'Menu', 'default' => 'main', 'use' => 'navigation', 'l10n' => ['de' => ['label' => 'Menü']]], array_diff_key($spec, array_flip(['menu_mode', 'collapse_mobile_prop'])));
         assert_same('Navigation', $site->blocks()->get($kind)['category']);
         $node = LayoutSchema::node($kind, ['navigation' => 'footer']);
         comet_block_page($site, [$node]);
@@ -67,7 +67,7 @@ test('menu variations preserve localized trees, links, icons and active states i
         $context->locale = 'de';
         $context->annotate = $annotate;
         $html = (new NodeRenderer($context))->render($nodes, ['path' => '/de']);
-        assert_same(7, substr_count($html, '<nav '));
+        assert_same(11, substr_count($html, '<nav '));
         assert_true(str_contains($html, 'DE home'));
         assert_true(str_contains($html, 'DE grandchild'));
         assert_true(str_contains($html, 'href="/de" aria-current="page"'));
@@ -77,7 +77,7 @@ test('menu variations preserve localized trees, links, icons and active states i
         assert_true(str_contains($html, '&lt;img src=x onerror=alert(1)&gt;'));
         assert_false(str_contains($html, '<img src=x'));
         preg_match_all('/<details[^>]* name="([^"]+)"/', $html, $names);
-        assert_same(14, count(array_unique($names[1]))); // Each navigation and its nested level has its own group.
+        assert_same(18, count(array_unique($names[1]))); // Nine grouped menus, each with a nested group.
     }
 });
 
@@ -97,4 +97,38 @@ test('menu props resolve current site data and keep empty menus out of the publi
         $site->saveMenus([['name' => 'main', 'items' => [array_replace(comet_menu_test_item('home'), ['label' => $label])]]]);
         assert_true(str_contains((new NodeRenderer(comet_site_test_context($site)))->render([$node]), $label));
     }
+});
+
+test('menu presentation options validate their mode and sibling boolean reference', function (): void {
+    $menu = ['type' => 'menu', 'label' => 'Menu'];
+    foreach ([
+        ['navigation' => $menu + ['menu_mode' => 'unknown']],
+        ['navigation' => $menu + ['collapse_mobile_prop' => 'missing']],
+        ['navigation' => $menu + ['collapse_mobile_prop' => 'navigation']],
+        ['navigation' => $menu + ['collapse_mobile_prop' => true]],
+        ['navigation' => $menu, 'title' => ['type' => 'string', 'label' => 'Title', 'menu_mode' => 'expanded']],
+    ] as $props) {
+        assert_throws(ExtensionException::class, fn() => Extension::compile(comet_block_single($props, '<div>{{{navigation}}}</div>')));
+    }
+});
+
+test('header buttons are optional and unique while footer trees render without exclusive groups', function (): void {
+    $site = comet_site_test_setup();
+    comet_menu_variations_install($site);
+    $site->saveMenus([['name' => 'main', 'items' => [
+        comet_menu_test_item('parent', [comet_menu_test_item('child', [comet_menu_test_item('grandchild')])]),
+    ]]]);
+    $renderer = new NodeRenderer(comet_site_test_context($site));
+    $node = static fn(string $name, array $props = []) => LayoutSchema::node('block:cometcms/menu-' . $name, $props);
+    $header = $node('dropdown');
+    $html = $renderer->render([$header, $header, $node('utility', ['collapse_mobile' => true])]);
+    preg_match_all('/id="([^"]+)" class="c-menu-toggle"/', $html, $ids);
+    assert_same(3, count(array_unique($ids[1])));
+    foreach ($ids[1] as $id) assert_true(str_contains($html, '<label for="' . $id . '"'));
+    assert_false(str_contains($renderer->render([$node('utility'), $node('dropdown', ['collapse_mobile' => false])]), 'c-menu-toggle'));
+    $columns = $renderer->render([$node('footer-columns')]);
+    assert_false(str_contains($columns, '<details'));
+    assert_same(2, substr_count($columns, 'class="c-submenu"'));
+    $accordion = $renderer->render([$node('footer-accordion')]);
+    assert_same(2, substr_count($accordion, '<details class="c-menu-disclosure">'));
 });

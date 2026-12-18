@@ -52,7 +52,7 @@ final class Extension
     private const SECTION_START_EXCLUDED = ['background_fx', 'background_image', 'background_poster', 'visible_if', 'class', 'anchor'];
     /** Prop types a background can have: visual values without translations or content bindings. */
     public const BACKGROUND_PROP_TYPES = ['bool', 'int', 'enum', 'icon', 'color', 'space', 'radius', 'shadow'];
-    public const PROP_FIELDS = ['use', 'type', 'label', 'default', 'max', 'min', 'options', 'fields', 'control', 'group', 'help', 'placeholder', 'visible_when', 'option_labels', 'option_aliases', 'renamed_from', 'deprecated'];
+    public const PROP_FIELDS = ['use', 'type', 'label', 'default', 'max', 'min', 'options', 'fields', 'control', 'group', 'help', 'placeholder', 'visible_when', 'menu_mode', 'collapse_mobile_prop', 'option_labels', 'option_aliases', 'renamed_from', 'deprecated'];
     /** Prop fields a block may set on top of a shared prop it uses. */
     private const OVERRIDABLE_TEXTS = ['label', 'help', 'placeholder', 'group'];
     public const MAX_SHARED_PROPS = 32;
@@ -1060,6 +1060,9 @@ final class Extension
                 }
                 $claimed[$old] = $key;
             }
+            if (isset($prop['collapse_mobile_prop']) && ($props[$prop['collapse_mobile_prop']]['type'] ?? null) !== 'bool') {
+                $error($prefix . $key . '.collapse_mobile_prop must reference a boolean prop in the same block or list item.');
+            }
             foreach ($prop['visible_when'] ?? [] as $other => $values) {
                 $target = $props[$other] ?? null;
                 $problem = match (true) {
@@ -1176,7 +1179,7 @@ final class Extension
         $int = static fn(string $name, int $min, int $max, int $fallback) => !array_key_exists($name, $spec) ? $fallback
             : (is_int($spec[$name]) && $spec[$name] >= $min && $spec[$name] <= $max ? $spec[$name] : $fail(sprintf('%s must be an integer from %d to %d.', $name, $min, $max)));
         $allowed = match ($type) {
-            'string', 'url', 'text' => ['max'], 'int' => ['min', 'max'], 'enum' => ['options', 'option_labels', 'option_aliases'], 'space', 'radius' => ['option_aliases'], 'list' => ['fields', 'max'], default => [],
+            'string', 'url', 'text' => ['max'], 'int' => ['min', 'max'], 'enum' => ['options', 'option_labels', 'option_aliases'], 'space', 'radius' => ['option_aliases'], 'list' => ['fields', 'max'], 'menu' => ['menu_mode', 'collapse_mobile_prop'], default => [],
         };
         // Earlier values mapped to current options, so renamed options (or an enum that became a
         // space or radius prop) keep their meaning in saved layouts.
@@ -1191,7 +1194,7 @@ final class Extension
                 $prop['option_aliases'] = array_combine(array_map('strval', array_keys($aliases)), array_values($aliases));
             }
         };
-        foreach (['min', 'max', 'options', 'fields', 'option_labels', 'option_aliases'] as $name) {
+        foreach (['min', 'max', 'options', 'fields', 'option_labels', 'option_aliases', 'menu_mode', 'collapse_mobile_prop'] as $name) {
             if (array_key_exists($name, $spec) && !in_array($name, $allowed, true)) $fail($name . ' does not apply to ' . $type . ' props.');
         }
         $default = $spec['default'] ?? null;
@@ -1247,7 +1250,23 @@ final class Extension
             case 'color':
             case 'icon':
             case 'media':
+                $prop['default'] = $default ?? '';
+                break;
             case 'menu':
+                if (array_key_exists('menu_mode', $spec)) {
+                    if (in_array($spec['menu_mode'], ['grouped', 'independent', 'expanded'], true)) {
+                        $prop['menu_mode'] = $spec['menu_mode'];
+                    } else {
+                        $fail('menu_mode must be grouped, independent or expanded.');
+                    }
+                }
+                if (array_key_exists('collapse_mobile_prop', $spec)) {
+                    if (is_string($spec['collapse_mobile_prop']) && preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $spec['collapse_mobile_prop'])) {
+                        $prop['collapse_mobile_prop'] = $spec['collapse_mobile_prop'];
+                    } else {
+                        $fail('collapse_mobile_prop must be a boolean prop name.');
+                    }
+                }
                 $prop['default'] = $default ?? '';
                 break;
             case 'list':

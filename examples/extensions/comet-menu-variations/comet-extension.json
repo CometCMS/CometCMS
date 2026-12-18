@@ -3,8 +3,8 @@
   "api_version": 1,
   "name": "cometcms/menu-variations",
   "title": "CometCMS - Menu Variations",
-  "description": "A mega menu, pills, segmented tabs, a numbered index, cards, a sidebar and inline links powered by your site menus, each with styles, shapes and spacing options.",
-  "version": "1.2.0",
+  "description": "Eleven ways to display your site menus, from dropdown and utility bars to footer columns, accordions, cards and mega menus.",
+  "version": "1.3.0",
   "author": "CometCMS",
   "license": "MIT",
   "shared_props": {
@@ -58,6 +58,36 @@
       "type": "bool",
       "label": "Uppercase labels",
       "group": "Shape and spacing"
+    },
+    "collapse_mobile": {
+      "type": "bool",
+      "label": "Mobile menu button",
+      "default": false,
+      "group": "Layout",
+      "help": "Below 768 px, hide the links behind a menu button. Turn off to keep links visible."
+    },
+    "action": {
+      "type": "bool",
+      "label": "Highlight last link",
+      "default": false,
+      "group": "Layout",
+      "help": "Give the last top-level link a filled accent background. Use a destination such as Contact or Sign up."
+    },
+    "alignment": {
+      "type": "enum",
+      "label": "Alignment",
+      "options": [
+        "start",
+        "center",
+        "end"
+      ],
+      "default": "start",
+      "option_labels": {
+        "start": "Start",
+        "center": "Center",
+        "end": "End"
+      },
+      "group": "Layout"
     }
   }
 }

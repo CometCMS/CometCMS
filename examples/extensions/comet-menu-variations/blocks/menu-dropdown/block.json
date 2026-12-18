@@ -1,0 +1,80 @@
+{
+  "$schema": "../../../../../schemas/block.schema.json",
+  "title": "Dropdown Navigation",
+  "description": "A header bar with compact dropdowns and an optional final action.",
+  "icon": "mdi:menu-down",
+  "category": "Navigation",
+  "keywords": [
+    "menu",
+    "header",
+    "dropdown",
+    "action"
+  ],
+  "props": {
+    "navigation": {
+      "use": "navigation",
+      "collapse_mobile_prop": "collapse_mobile"
+    },
+    "style": {
+      "type": "enum",
+      "label": "Link style",
+      "options": [
+        "underline",
+        "plain",
+        "highlight"
+      ],
+      "default": "underline",
+      "option_labels": {
+        "underline": "Underline",
+        "plain": "Plain",
+        "highlight": "Highlight"
+      },
+      "group": "Layout"
+    },
+    "alignment": {
+      "use": "alignment"
+    },
+    "panel": {
+      "type": "enum",
+      "label": "Dropdown alignment",
+      "options": [
+        "auto",
+        "start",
+        "end"
+      ],
+      "default": "auto",
+      "option_labels": {
+        "auto": "Automatic",
+        "start": "Start",
+        "end": "End"
+      },
+      "group": "Layout",
+      "help": "Automatic aligns the last dropdown to the end. End-aligned bars open all dropdowns toward the start."
+    },
+    "dividers": {
+      "type": "bool",
+      "label": "Lines between dropdown items",
+      "default": false,
+      "group": "Layout"
+    },
+    "action": {
+      "use": "action"
+    },
+    "collapse_mobile": {
+      "use": "collapse_mobile",
+      "default": true
+    },
+    "accent": {
+      "use": "accent"
+    },
+    "corners": {
+      "use": "corners"
+    },
+    "density": {
+      "use": "density"
+    },
+    "uppercase": {
+      "use": "uppercase"
+    }
+  }
+}

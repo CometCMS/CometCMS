@@ -1,0 +1,64 @@
+{
+  "$schema": "../../../../../schemas/block.schema.json",
+  "title": "Utility Navigation",
+  "description": "Compact links for account, contact and secondary navigation.",
+  "icon": "mdi:dots-horizontal",
+  "category": "Navigation",
+  "keywords": [
+    "menu",
+    "header",
+    "footer",
+    "toolbar"
+  ],
+  "props": {
+    "navigation": {
+      "use": "navigation",
+      "collapse_mobile_prop": "collapse_mobile"
+    },
+    "separator": {
+      "type": "enum",
+      "label": "Separator",
+      "options": [
+        "line",
+        "dot",
+        "none"
+      ],
+      "default": "line",
+      "option_labels": {
+        "line": "Line",
+        "dot": "Dot",
+        "none": "None"
+      },
+      "group": "Layout"
+    },
+    "alignment": {
+      "use": "alignment"
+    },
+    "icons": {
+      "type": "bool",
+      "label": "Show icons",
+      "default": true,
+      "group": "Layout",
+      "help": "Show the icons assigned to links in the site menu."
+    },
+    "action": {
+      "use": "action"
+    },
+    "collapse_mobile": {
+      "use": "collapse_mobile"
+    },
+    "density": {
+      "use": "density",
+      "default": "compact"
+    },
+    "accent": {
+      "use": "accent"
+    },
+    "corners": {
+      "use": "corners"
+    },
+    "uppercase": {
+      "use": "uppercase"
+    }
+  }
+}

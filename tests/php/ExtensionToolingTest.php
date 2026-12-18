@@ -80,7 +80,7 @@ test('MCP lists installed extensions with the blocks agents can place and their 
     $registry->installFiles(Extension::readDirectory(COMET_TEST_ROOT . '/examples/extensions/comet-menu-variations'));
     [, $result] = comet_test_mcp_tool($token, 'list_extensions', []);
     $extension = $result['data']['extensions'][0];
-    assert_same(['cometcms/menu-variations', '1.2.0', true], [$extension['name'], $extension['version'], $extension['enabled']]);
+    assert_same(['cometcms/menu-variations', '1.3.0', true], [$extension['name'], $extension['version'], $extension['enabled']]);
     $pills = array_column($extension['blocks'], null, 'kind')['block:cometcms/menu-pills'];
     assert_same(['title' => 'Pill Navigation', 'category' => 'Navigation', 'slot' => false, 'script' => false, 'deprecated' => false],
         array_intersect_key($pills, array_flip(['title', 'category', 'slot', 'script', 'deprecated'])));

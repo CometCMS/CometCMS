@@ -251,6 +251,15 @@
             "description": ""
           }
         },
+        "menu_mode": {
+          "enum": ["grouped", "independent", "expanded"],
+          "description": "Open one sibling at a time (default), allow multiple open siblings, or show the entire menu tree."
+        },
+        "collapse_mobile_prop": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "description": "Name of a sibling boolean prop that enables the mobile menu button."
+        },
         "option_aliases": {
           "type": "object",
           "description": "enum, space and radius: earlier values mapped to current options, so saved layouts keep their meaning.",
@@ -293,6 +302,10 @@
         }
       ],
       "allOf": [
+        {
+          "if": { "anyOf": [{ "required": ["menu_mode"] }, { "required": ["collapse_mobile_prop"] }] },
+          "then": { "properties": { "type": { "const": "menu" } } }
+        },
         {
           "if": {
             "required": [

@@ -1,0 +1,71 @@
+{
+  "$schema": "../../../../../schemas/block.schema.json",
+  "title": "Footer Columns",
+  "description": "Show each top-level item and all its links in a responsive column.",
+  "icon": "mdi:page-layout-footer",
+  "category": "Navigation",
+  "keywords": [
+    "menu",
+    "footer",
+    "sitemap",
+    "columns"
+  ],
+  "props": {
+    "navigation": {
+      "use": "navigation",
+      "menu_mode": "expanded"
+    },
+    "columns": {
+      "type": "enum",
+      "label": "Columns",
+      "options": [
+        "auto",
+        "two",
+        "three",
+        "four",
+        "five"
+      ],
+      "default": "auto",
+      "option_labels": {
+        "auto": "Auto-fit",
+        "two": "2",
+        "three": "3",
+        "four": "4",
+        "five": "5"
+      },
+      "group": "Layout",
+      "help": "Each top-level item starts a group. Nest links under it in the site menu."
+    },
+    "heading": {
+      "type": "enum",
+      "label": "Heading style",
+      "options": [
+        "bold",
+        "accent",
+        "line"
+      ],
+      "default": "bold",
+      "option_labels": {
+        "bold": "Bold",
+        "accent": "Accent",
+        "line": "Underline"
+      },
+      "group": "Layout"
+    },
+    "dividers": {
+      "type": "bool",
+      "label": "Column dividers",
+      "default": false,
+      "group": "Layout"
+    },
+    "accent": {
+      "use": "accent"
+    },
+    "density": {
+      "use": "density"
+    },
+    "uppercase": {
+      "use": "uppercase"
+    }
+  }
+}

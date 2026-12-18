@@ -335,6 +335,7 @@ final class NodeRenderer
         $values = [];
         foreach ($specs as $key => $spec) {
             $value = $props[$key] ?? $spec['default'];
+            $collapse = $spec['collapse_mobile_prop'] ?? null;
             $values[$key] = match ($spec['type']) {
                 'media' => $this->blockMedia(is_string($value) ? $value : ''),
                 'color', 'space', 'radius', 'shadow' => BlockTemplate::themeValue($spec['type'], $value),
@@ -342,7 +343,8 @@ final class NodeRenderer
                 'url' => is_string($value) && HtmlSanitizer::isSafeUrl(trim($value)) ? trim($value) : '',
                 // Saved layouts are sanitized already; like the text element, render does it again.
                 'richtext' => is_string($value) ? HtmlSanitizer::sanitize($value) : '',
-                'menu' => $this->blockMenu(is_string($value) ? $value : '', $state),
+                'menu' => $this->blockMenu(is_string($value) ? $value : '', $state, $spec['menu_mode'] ?? 'grouped',
+                    $collapse !== null && ($props[$collapse] ?? $specs[$collapse]['default'])),
                 'list' => array_map(fn(mixed $item): array => $this->blockValues($spec['fields'], is_array($item) ? $item : [], $state), is_array($value) ? array_values($value) : []),
                 default => is_scalar($value) ? $value : '',
             };
@@ -364,7 +366,7 @@ final class NodeRenderer
     }
 
     /** Menu props resolve through the same localized links, icons and disclosures as built-in navigation. */
-    private function blockMenu(string $name, array $state): string
+    private function blockMenu(string $name, array $state, string $mode, bool $collapse): string
     {
         $menu = $this->ctx->menu($name);
         if ($menu === null || $menu['items'] === []) {
@@ -375,8 +377,9 @@ final class NodeRenderer
 
         // Sequence numbers also isolate repeated props and instances of the same component.
         $group = 'block-menu-' . ++$this->menuSequence;
-        return '<nav class="c-menu c-menu-vertical c-menu-active-bold" data-menu aria-label="' . Security::e($menu['label']) . '">'
-            . $this->menuItems($menu['items'], $state, 'c-menu-list', $group) . '</nav>';
+        return '<nav class="c-menu c-menu-vertical c-menu-active-bold' . ($collapse ? ' c-menu-collapsible' : '') . '" data-menu aria-label="' . Security::e($menu['label']) . '">'
+            . ($collapse ? $this->menuToggle($group) : '')
+            . $this->menuItems($menu['items'], $state, 'c-menu-list', $group, $mode) . '</nav>';
     }
 
     private function blockMedia(string $file): array
@@ -1496,8 +1499,7 @@ final class NodeRenderer
         }
 
         if ($collapsible) {
-            $toggle = '<input type="checkbox" id="' . $id . '" class="c-menu-toggle" aria-label="' . Security::e(Messages::get('menu', $this->ctx->htmlLang())) . '">'
-                . '<label for="' . $id . '" class="c-menu-button" aria-hidden="true"><span></span><span></span><span></span></label>';
+            $toggle = $this->menuToggle($id);
             // A full-screen or side panel covers the menu button, so it brings its own way to close.
             if ($props['panel'] !== 'dropdown') {
                 $close = '<label for="' . $id . '" class="c-menu-close" aria-hidden="true"></label>'
@@ -1513,8 +1515,14 @@ final class NodeRenderer
         return $this->element($node, '<nav class="' . $classes . '"' . $style . $script . ' aria-label="' . Security::e($menu['label']) . '">' . $toggle . $list . $close . '</nav>');
     }
 
-    /** Opening an item closes its siblings, which share the disclosure name $group. */
-    private function menuItems(array $items, array $state, string $class, string $group): string
+    private function menuToggle(string $id): string
+    {
+        return '<input type="checkbox" id="' . $id . '" class="c-menu-toggle" aria-label="' . Security::e(Messages::get('menu', $this->ctx->htmlLang())) . '">'
+            . '<label for="' . $id . '" class="c-menu-button" aria-hidden="true"><span></span><span></span><span></span></label>';
+    }
+
+    /** Grouped disclosures close siblings. Expanded trees need no controls. */
+    private function menuItems(array $items, array $state, string $class, string $group, string $mode = 'grouped'): string
     {
         $html = '';
         $currentPath = (string) ($state['path'] ?? '');
@@ -1543,8 +1551,12 @@ final class NodeRenderer
                 continue;
             }
 
-            $submenu = $this->menuItems($item['children'], $state, 'c-submenu', $group . '-' . $index);
-            $details = '<details class="c-menu-disclosure" name="' . $group . '">';
+            $submenu = $this->menuItems($item['children'], $state, 'c-submenu', $group . '-' . $index, $mode);
+            if ($mode === 'expanded') {
+                $html .= '<li><div class="c-menu-label">' . $inner . '</div>' . $submenu . '</li>';
+                continue;
+            }
+            $details = '<details class="c-menu-disclosure"' . ($mode === 'grouped' ? ' name="' . $group . '"' : '') . '>';
             $chevron = '<span class="c-menu-chevron" aria-hidden="true"></span>';
             // A heading without a link opens its submenu itself; a link keeps its target beside a toggle.
             $html .= $link === null

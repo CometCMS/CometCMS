@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../schemas/i18n.schema.json",
   "title": "CometCMS - Menü-Varianten",
-  "description": "Ein Mega-Menü, Pills, segmentierte Tabs, ein nummerierter Index, Karten, eine Seitenleiste und Inline-Links aus deinen Website-Menüs, jeweils mit Stilen, Formen und Abständen.",
+  "description": "Elf Varianten für deine Website-Menüs, von Dropdowns und Serviceleisten bis zu Footer-Spalten, Akkordeons, Karten und Mega-Menüs.",
   "shared_props": {
     "navigation": {
       "label": "Menü"
@@ -32,6 +32,25 @@
     "uppercase": {
       "label": "Beschriftungen in Großbuchstaben",
       "group": "Form und Abstände"
+    },
+    "collapse_mobile": {
+      "label": "Menübutton auf Mobilgeräten",
+      "group": "Layout",
+      "help": "Unter 768 px öffnet ein Menübutton die Links. Deaktivieren, um die Links immer anzuzeigen."
+    },
+    "action": {
+      "label": "Letzten Link hervorheben",
+      "group": "Layout",
+      "help": "Hebt den letzten Hauptlink mit der Akzentfarbe hervor. Geeignet für Ziele wie Kontakt oder Registrierung."
+    },
+    "alignment": {
+      "label": "Ausrichtung",
+      "options": {
+        "start": "Anfang",
+        "center": "Mitte",
+        "end": "Ende"
+      },
+      "group": "Layout"
     }
   },
   "blocks": {
@@ -313,6 +332,141 @@
             "pill": "Pill",
             "plain": "Schlicht"
           }
+        }
+      }
+    },
+    "menu-dropdown": {
+      "title": "Dropdown-Navigation",
+      "description": "Eine Kopfzeile mit kompakten Dropdowns und einer optionalen Hervorhebung des letzten Links.",
+      "category": "Navigation",
+      "keywords": [
+        "menü",
+        "kopfzeile",
+        "dropdown",
+        "aktion"
+      ],
+      "props": {
+        "style": {
+          "label": "Linkstil",
+          "options": {
+            "underline": "Unterstrichen",
+            "plain": "Schlicht",
+            "highlight": "Hervorgehoben"
+          },
+          "group": "Layout"
+        },
+        "panel": {
+          "label": "Dropdown-Ausrichtung",
+          "options": {
+            "auto": "Automatisch",
+            "start": "Anfang",
+            "end": "Ende"
+          },
+          "group": "Layout",
+          "help": "Automatisch richtet das letzte Dropdown am Ende aus. Bei rechtsbündigen Leisten öffnen sich alle Dropdowns nach links."
+        },
+        "dividers": {
+          "label": "Trennlinien im Dropdown",
+          "group": "Layout"
+        }
+      }
+    },
+    "menu-utility": {
+      "title": "Service-Navigation",
+      "description": "Kompakte Links für Konto, Kontakt und ergänzende Navigation.",
+      "category": "Navigation",
+      "keywords": [
+        "menü",
+        "kopfzeile",
+        "fußzeile",
+        "serviceleiste"
+      ],
+      "props": {
+        "separator": {
+          "label": "Trennzeichen",
+          "options": {
+            "line": "Linie",
+            "dot": "Punkt",
+            "none": "Keines"
+          },
+          "group": "Layout"
+        },
+        "icons": {
+          "label": "Icons anzeigen",
+          "group": "Layout",
+          "help": "Zeigt die im Website-Menü zugewiesenen Icons."
+        }
+      }
+    },
+    "menu-footer-columns": {
+      "title": "Footer-Spalten",
+      "description": "Zeigt jeden Hauptpunkt mit allen untergeordneten Links in einer responsiven Spalte.",
+      "category": "Navigation",
+      "keywords": [
+        "menü",
+        "fußzeile",
+        "sitemap",
+        "spalten"
+      ],
+      "props": {
+        "columns": {
+          "label": "Spalten",
+          "options": {
+            "auto": "Automatisch",
+            "two": "2",
+            "three": "3",
+            "four": "4",
+            "five": "5"
+          },
+          "group": "Layout",
+          "help": "Jeder Hauptpunkt beginnt eine Gruppe. Ordne die Links im Website-Menü darunter an."
+        },
+        "heading": {
+          "label": "Überschriftenstil",
+          "options": {
+            "bold": "Fett",
+            "accent": "Akzentfarbe",
+            "line": "Unterstrichen"
+          },
+          "group": "Layout"
+        },
+        "dividers": {
+          "label": "Spaltentrenner",
+          "group": "Layout"
+        }
+      }
+    },
+    "menu-footer-accordion": {
+      "title": "Footer-Akkordeon",
+      "description": "Aufklappbare Linkgruppen in der Fußzeile, die gleichzeitig geöffnet bleiben können.",
+      "category": "Navigation",
+      "keywords": [
+        "menü",
+        "fußzeile",
+        "akkordeon",
+        "gruppen"
+      ],
+      "props": {
+        "indicator": {
+          "label": "Symbol",
+          "options": {
+            "plus": "Plus / Minus",
+            "chevron": "Winkel"
+          },
+          "group": "Layout",
+          "help": "Verlinkte Überschriften haben einen eigenen Schalter. Überschriften ohne Ziel öffnen die Gruppe direkt."
+        },
+        "style": {
+          "label": "Gruppenstil",
+          "options": {
+            "plain": "Schlicht",
+            "bordered": "Umrandet"
+          },
+          "group": "Layout"
+        },
+        "dividers": {
+          "label": "Trennlinien zwischen Links",
+          "group": "Layout"
         }
       }
     }

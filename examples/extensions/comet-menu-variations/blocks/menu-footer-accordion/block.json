@@ -1,0 +1,66 @@
+{
+  "$schema": "../../../../../schemas/block.schema.json",
+  "title": "Footer Accordion",
+  "description": "Expandable groups of footer links that can stay open together.",
+  "icon": "mdi:chevron-down",
+  "category": "Navigation",
+  "keywords": [
+    "menu",
+    "footer",
+    "accordion",
+    "groups"
+  ],
+  "props": {
+    "navigation": {
+      "use": "navigation",
+      "menu_mode": "independent"
+    },
+    "indicator": {
+      "type": "enum",
+      "label": "Indicator",
+      "options": [
+        "plus",
+        "chevron"
+      ],
+      "default": "plus",
+      "option_labels": {
+        "plus": "Plus / minus",
+        "chevron": "Chevron"
+      },
+      "group": "Layout",
+      "help": "A linked heading has a separate toggle. Headings without a destination open the group directly."
+    },
+    "style": {
+      "type": "enum",
+      "label": "Group style",
+      "options": [
+        "plain",
+        "bordered"
+      ],
+      "default": "plain",
+      "option_labels": {
+        "plain": "Plain",
+        "bordered": "Bordered"
+      },
+      "group": "Layout"
+    },
+    "dividers": {
+      "type": "bool",
+      "label": "Lines between links",
+      "default": true,
+      "group": "Layout"
+    },
+    "accent": {
+      "use": "accent"
+    },
+    "corners": {
+      "use": "corners"
+    },
+    "density": {
+      "use": "density"
+    },
+    "uppercase": {
+      "use": "uppercase"
+    }
+  }
+}
