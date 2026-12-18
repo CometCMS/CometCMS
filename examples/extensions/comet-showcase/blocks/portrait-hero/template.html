@@ -1,12 +1,15 @@
 {{! The night image lies on top, clipped to a circle: closed by day, covering everything by night. }}
-<div class="showcase-hero">
+<div class="showcase-hero showcase-hero--{{layout}}">
   {{#day}}
-  <div class="showcase-hero__media showcase-hero__media--{{zoom}}">
-    <img class="showcase-hero__image" src="{{day}}" srcset="{{day.srcset}}" sizes="(min-width: 768px) 60vw, 125vw" alt="{{alt}}" fetchpriority="high" decoding="async">
-    {{#night}}<div class="showcase-hero__night"><img class="showcase-hero__image" src="{{night}}" srcset="{{night.srcset}}" sizes="(min-width: 768px) 60vw, 125vw" alt="" decoding="async"></div>{{/night}}
+  <div class="showcase-hero__art">
+    <div class="showcase-hero__media showcase-hero__media--{{zoom}}">
+      <img class="showcase-hero__image" src="{{day}}" srcset="{{day.srcset}}" sizes="(min-width: 768px) 60vw, 125vw" alt="{{alt}}" fetchpriority="high" decoding="async">
+      {{#night}}<div class="showcase-hero__night"><img class="showcase-hero__image" src="{{night}}" srcset="{{night.srcset}}" sizes="(min-width: 768px) 60vw, 125vw" alt="" decoding="async"></div>{{/night}}
+    </div>
   </div>
   {{/day}}
   <div class="showcase-hero__text">
+    {{#eyebrow}}<p class="showcase-hero__eyebrow">{{eyebrow}}</p>{{/eyebrow}}
     <h1 class="showcase-hero__name">{{name}}</h1>
     {{#lead}}<p class="showcase-hero__lead">{{lead}}</p>{{/lead}}
     <div class="showcase-hero__actions"><slot></slot></div>

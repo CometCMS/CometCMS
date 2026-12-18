@@ -95,3 +95,82 @@
   /* Buttons wrap before they reach the portrait. */
   .c-block-cometcms__portrait-hero .showcase-hero__actions { max-width: calc(50vw - var(--gutter)); }
 }
+
+.c-block-cometcms__portrait-hero .showcase-hero__art { display: contents; }
+.c-block-cometcms__portrait-hero .showcase-hero__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.85em;
+  margin: 0 0 1.6rem;
+  font: 600 0.85rem/1.4 ui-monospace, monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.c-block-cometcms__portrait-hero .showcase-hero__eyebrow::before {
+  content: "";
+  width: 2.5rem;
+  height: 2px;
+  background: var(--c-primary);
+}
+
+/* The artwork stays outside the clipping layer used by the interactive lens. */
+.c-block-cometcms__portrait-hero .showcase-hero--orbit {
+  width: min(var(--container), calc(100% - 2 * var(--gutter)));
+  min-height: 0;
+  margin-inline: auto;
+  padding-block: clamp(2.5rem, 5.5vw, 5.5rem);
+  gap: 2.5rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: column-reverse;
+}
+.showcase-hero--orbit .showcase-hero__art {
+  display: block;
+  position: relative;
+  width: min(78%, 24rem);
+  aspect-ratio: 1;
+  isolation: isolate;
+}
+.showcase-hero--orbit .showcase-hero__art::before {
+  content: "";
+  position: absolute;
+  inset: 30% -12%;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  transform: rotate(-28deg);
+  z-index: -1;
+}
+.showcase-hero--orbit .showcase-hero__art::after {
+  content: "";
+  position: absolute;
+  width: 4%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+  top: 14.5%;
+  right: 2%;
+  pointer-events: none;
+}
+.showcase-hero--orbit .showcase-hero__art .showcase-hero__media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-height: none;
+  border-radius: 50%;
+  background: var(--c-primary);
+}
+.showcase-hero--orbit .showcase-hero__text { padding: 0; width: 100%; }
+.showcase-hero--orbit .showcase-hero__name {
+  font-size: clamp(2.5rem, 19vw, 8rem);
+  letter-spacing: -0.032em;
+  line-height: 0.89;
+  overflow-wrap: anywhere;
+}
+.showcase-hero--orbit .showcase-hero__lead { margin-top: 1.6rem; max-width: 24em; }
+@media (min-width: 768px) {
+  .c-block-cometcms__portrait-hero .showcase-hero--orbit { flex-direction: row-reverse; gap: 3%; }
+  .showcase-hero--orbit .showcase-hero__art { width: 41%; margin-right: 4%; flex-shrink: 0; }
+  .showcase-hero--orbit .showcase-hero__text { width: 52%; }
+  .showcase-hero--orbit .showcase-hero__text:only-child { width: 100%; }
+  .showcase-hero--orbit .showcase-hero__text .showcase-hero__name { font-size: min(10vw, 8.8rem); }
+}

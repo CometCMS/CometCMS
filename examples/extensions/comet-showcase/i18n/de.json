@@ -30,6 +30,11 @@
         "Dunkelmodus"
       ],
       "props": {
+        "layout": {
+          "label": "Layout",
+          "options": { "split": "Geteilt", "orbit": "Umlaufbahn" }
+        },
+        "eyebrow": { "label": "Text über dem Namen" },
         "name": {
           "label": "Name",
           "help": "Zeilenumbrüche bleiben erhalten."

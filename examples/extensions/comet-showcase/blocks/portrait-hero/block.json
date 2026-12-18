@@ -5,6 +5,8 @@
   "category": "Showcase",
   "keywords": ["hero", "portrait", "about", "dark mode"],
   "props": {
+    "layout": { "type": "enum", "label": "Layout", "options": ["split", "orbit"], "default": "split", "option_labels": { "split": "Split", "orbit": "Orbit" }, "group": "Appearance" },
+    "eyebrow": { "type": "string", "label": "Text above name", "max": 100 },
     "name": { "type": "text", "label": "Name", "max": 120, "default": "First\nLast", "help": "Line breaks are kept." },
     "lead": { "type": "string", "label": "Introduction", "max": 400, "default": "Say in one sentence what you do." },
     "day": { "type": "media", "label": "Portrait (light theme)" },

@@ -1837,4 +1837,9 @@ test('the showcase extension installs and leaves out what a project does not hav
     $hero = comet_block_render(LayoutSchema::node('block:cometcms/portrait-hero', ['name' => 'Ada']));
     assert_false(str_contains($hero, '<img'));
     assert_true(str_contains($hero, '<h1 class="showcase-hero__name">Ada</h1>'));
+    assert_true(str_contains($hero, 'showcase-hero--split'));
+    assert_false(str_contains($hero, 'showcase-hero__eyebrow'));
+    $orbit = comet_block_render(LayoutSchema::node('block:cometcms/portrait-hero', ['name' => 'Ada', 'layout' => 'orbit', 'eyebrow' => 'Developer']));
+    assert_true(str_contains($orbit, 'showcase-hero--orbit'));
+    assert_true(str_contains($orbit, '<p class="showcase-hero__eyebrow">Developer</p>'));
 });

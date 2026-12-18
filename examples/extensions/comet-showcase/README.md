@@ -2,13 +2,13 @@
 
 Five page-builder elements for portfolios. Upload `examples/extensions/comet-showcase.zip` in **Website Settings → Extensions**, allow its script and reload an open builder. The elements appear in the **Showcase** group. Editor texts are available in German.
 
-- **Portrait hero**: your name in large type next to a portrait. Add a second image for the dark theme and the portrait changes with the theme. The pointer, or a tap, reveals the other image through a lens. Elements placed inside, such as buttons, appear below the introduction.
+- **Portrait hero**: your name in large type next to a portrait. Choose Split for an edge-to-edge image or Orbit for a circular portrait with an orbital line. An optional short line above the name can introduce your role. Add a second image for the dark theme and the portrait changes with the theme. The pointer, or a tap, reveals the other image through a lens. Elements placed inside, such as buttons, appear below the introduction.
 - **Project tile**: a cover with title, year and short description. Without a cover, the title fills its place.
 - **Project row**: one line of a project index with year, title, description and a small cover. Place a Field element inside to show categories as badges.
 - **Project facts**: year, client, type of work and links for a project page. Empty facts and links are left out. Place a Field element inside to list technologies.
 - **Journey**: up to six stages, each with a period, title, text and image.
 
-The script belongs to Portrait hero: it moves the lens and follows the theme. Without it, the portraits still change when a visitor picks a theme. The opening hint and the sweep between themes are skipped for visitors who prefer reduced motion.
+The script belongs to Portrait hero: it moves the lens and follows the theme. Without it, the portraits still change when a visitor picks a theme. The opening hint on Split and the sweep between themes are skipped for visitors who prefer reduced motion.
 
 ## Lists of projects
 

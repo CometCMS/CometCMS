@@ -43,8 +43,8 @@ export default function mount(element, props, ctx = {}) {
     media.addEventListener('pointerdown', open, { signal: abort.signal });
     media.addEventListener('pointermove', follow, { signal: abort.signal });
     for (const type of ['pointerleave', 'pointercancel']) media.addEventListener(type, () => lens('0px'), { signal: abort.signal });
-    // Open the lens once on arrival, so visitors see there is a second portrait.
-    if (!reduced) {
+    // Hint at the second image on split layouts. Keep circular portraits unobstructed.
+    if (!reduced && props.layout !== 'orbit') {
       later(() => { if (!touched) lens('6rem'); }, 900);
       later(() => { if (!touched) lens('0px'); }, 2100);
     }
