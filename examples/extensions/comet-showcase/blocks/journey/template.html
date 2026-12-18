@@ -1,0 +1,10 @@
+<ol class="showcase-journey" style="--showcase-journey-accent: {{accent}}">
+  {{#steps}}
+  <li class="showcase-journey__step">
+    {{#period}}<p class="showcase-journey__period">{{period}}</p>{{/period}}
+    {{#image}}<img class="showcase-journey__image" src="{{image}}" srcset="{{image.srcset}}" sizes="(min-width: 768px) 33vw, 100vw" alt="{{image.alt}}" loading="lazy" decoding="async">{{/image}}
+    <h3 class="showcase-journey__title">{{title}}</h3>
+    {{#text}}<p class="showcase-journey__text">{{text}}</p>{{/text}}
+  </li>
+  {{/steps}}
+</ol>

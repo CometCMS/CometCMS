@@ -1,0 +1,14 @@
+{
+  "title": "Project tile",
+  "description": "A large cover with title, year and a short description. Place it in a Collection and bind it to your project fields.",
+  "icon": "mdi:image-text",
+  "category": "Showcase",
+  "keywords": ["portfolio", "work", "card"],
+  "props": {
+    "image": { "use": "image" },
+    "title": { "use": "title" },
+    "year": { "use": "year" },
+    "summary": { "use": "summary" },
+    "link": { "use": "link" }
+  }
+}

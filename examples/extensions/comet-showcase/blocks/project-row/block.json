@@ -1,0 +1,14 @@
+{
+  "title": "Project row",
+  "description": "One line of a project index: year, title, description and a small cover. Rows read well with or without an image.",
+  "icon": "mdi:format-list-text",
+  "category": "Showcase",
+  "keywords": ["portfolio", "index", "list", "archive"],
+  "props": {
+    "year": { "use": "year" },
+    "title": { "use": "title" },
+    "summary": { "use": "summary" },
+    "image": { "use": "image" },
+    "link": { "use": "link" }
+  }
+}

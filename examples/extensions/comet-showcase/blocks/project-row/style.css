@@ -1,0 +1,42 @@
+.c-block-cometcms__project-row .showcase-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.5rem;
+  gap: 0.15rem 1.25rem;
+  align-items: start;
+  padding: 1.1rem 0;
+  border-top: 1px solid var(--c-border);
+}
+.c-block-cometcms__project-row .showcase-row__year { grid-column: 1; color: var(--c-muted); font-variant-numeric: tabular-nums; }
+.c-block-cometcms__project-row .showcase-row__body { grid-column: 1; }
+.c-block-cometcms__project-row .showcase-row__title { margin: 0; font-size: 1.35rem; transition: color 0.2s; }
+.c-block-cometcms__project-row .showcase-row__title a { color: inherit; text-decoration: none; }
+.c-block-cometcms__project-row .showcase-row__title a::after { content: ""; position: absolute; inset: 0; }
+.c-block-cometcms__project-row .showcase-row__title a:focus-visible { outline: none; }
+.c-block-cometcms__project-row .showcase-row__title a:focus-visible::after { outline: 2px solid var(--c-primary); outline-offset: -2px; }
+.c-block-cometcms__project-row .showcase-row__summary { max-width: 36em; margin: 0.2rem 0 0; color: var(--c-muted); font-size: 0.94rem; line-height: 1.5; text-wrap: pretty; }
+.c-block-cometcms__project-row .showcase-row__extra { display: none; }
+.c-block-cometcms__project-row .showcase-row__extra > * { margin: 0; }
+.c-block-cometcms__project-row .showcase-row__media { grid-column: 2; grid-row: 1 / span 2; }
+.c-block-cometcms__project-row .showcase-row__media img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  transition: scale 0.4s var(--showcase-ease);
+}
+@media (min-width: 768px) {
+  .c-block-cometcms__project-row .showcase-row {
+    grid-template-columns: 5.5rem minmax(0, 1fr) 11rem 10rem;
+    gap: 0 1.75rem;
+    align-items: center;
+    min-height: 8rem;
+  }
+  .c-block-cometcms__project-row :is(.showcase-row__year, .showcase-row__body, .showcase-row__media) { grid-column: auto; grid-row: auto; }
+  .c-block-cometcms__project-row .showcase-row__title { font-size: 1.6rem; }
+  .c-block-cometcms__project-row .showcase-row__extra { display: block; }
+}
+@media (hover: hover) {
+  .c-block-cometcms__project-row .showcase-row:hover .showcase-row__title { color: var(--c-primary); }
+  .c-block-cometcms__project-row .showcase-row:hover img { scale: 1.12; }
+}

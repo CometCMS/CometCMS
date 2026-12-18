@@ -754,6 +754,7 @@ test('block templates iterate lists, place rich text and slots, and use media, c
     foreach ([
         '<p>{{body}}</p>', '<p>{{{title}}}</p>', '<p>{{{body}}}</p>', '<a title="{{{body}}}">x</a>', '<p>{{rows}}</p>', '{{#rows=x}}a{{/rows}}',
         '<p>{{photo.size}}</p>', '<p>{{title.alt}}</p>', '<p>{{label}}</p>', '<img src="{{title}}" alt="">', '<img src="{{photo.alt}}" alt="">',
+        '<img src="{{photo.srcset}}" alt="">', '<img src="{{photo}}" srcset="{{photo}}" alt="">', '<img src="{{photo}}" srcset="{{photo.srcset}}, /big.jpg 2x" alt="">',
         '<img src="{{cta}}" alt="">', '<div style="color: {{tint}}">x</div>', '<div style="--x: {{title}}">x</div>', '<div style="--x: red">x</div>',
         '<div><slot></slot><slot></slot></div>', '{{#title}}<div><slot></slot></div>{{/title}}', '<p><slot></slot></p>', '<div><slot>fallback</slot></div>',
         '{{> slot}}',
@@ -1813,4 +1814,27 @@ test('portfolio case study renders varied fields repeaters media and related wor
     assert_true(str_contains($html, '<meter'));
     assert_false(str_contains($html, 'Missing field'));
     assert_false(str_contains($html, 'Selected work'));
+});
+
+test('block images offer every size of a media prop through srcset', function (): void {
+    if (!function_exists('imagecreatetruecolor') || !function_exists('imagejpeg')) return;
+    $site = comet_site_test_setup();
+    $site->blocks()->installFiles(comet_block_single(['photo' => ['type' => 'media', 'label' => 'Photo']],
+        '<div>{{#photo}}<img src="{{photo}}" srcset="{{photo.srcset}}" sizes="50vw" alt="{{photo.alt}}">{{/photo}}</div>'));
+    comet_image_sizes_jpeg('wide.jpg', 3000, 1500);
+    $html = comet_block_render(LayoutSchema::node('block:test/thing', ['photo' => 'wide.jpg']));
+    assert_true(str_contains($html, 'size=thumbnail 400w, /media/default/wide.jpg?size=medium 960w, /media/default/wide.jpg?size=large 1920w" sizes="50vw"'), $html);
+});
+
+test('the showcase extension installs and leaves out what a project does not have', function (): void {
+    $site = comet_site_test_setup();
+    $site->blocks()->installFiles(Extension::readDirectory(dirname(__DIR__, 2) . '/examples/extensions/comet-showcase'), allowScripts: true);
+    $facts = comet_block_render(LayoutSchema::node('block:cometcms/project-facts', ['year' => '2026', 'code' => ['type' => 'url', 'url' => 'https://example.com/code']]));
+    assert_true(str_contains($facts, '<dt>Year</dt><dd>2026</dd>'));
+    assert_false(str_contains($facts, '<dt>Client</dt>'));
+    assert_false(str_contains($facts, 'showcase-facts__link--main'));
+    assert_true(str_contains($facts, 'href="https://example.com/code"'));
+    $hero = comet_block_render(LayoutSchema::node('block:cometcms/portrait-hero', ['name' => 'Ada']));
+    assert_false(str_contains($hero, '<img'));
+    assert_true(str_contains($hero, '<h1 class="showcase-hero__name">Ada</h1>'));
 });

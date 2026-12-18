@@ -1,0 +1,11 @@
+<div class="showcase-tile">
+  <div class="showcase-tile__media">
+    {{#image}}<img src="{{image}}" srcset="{{image.srcset}}" sizes="(min-width: 768px) 58vw, 100vw" alt="{{image.alt}}" loading="lazy" decoding="async">{{/image}}
+    {{^image}}<span class="showcase-tile__plate" aria-hidden="true">{{title}}</span>{{/image}}
+  </div>
+  <div class="showcase-tile__head">
+    <h3 class="showcase-tile__title">{{#link}}<a href="{{link}}">{{title}}</a>{{/link}}{{^link}}{{title}}{{/link}}</h3>
+    {{#year}}<span class="showcase-tile__year">{{year}}</span>{{/year}}
+  </div>
+  {{#summary}}<p class="showcase-tile__summary">{{summary}}</p>{{/summary}}
+</div>

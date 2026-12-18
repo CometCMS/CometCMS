@@ -1,0 +1,25 @@
+/* Shared by every block in the extension; emitted once when any of them is on the page. */
+:where([class*="c-block-cometcms__"]) {
+  --showcase-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/*
+ * Add the class "showcase-mosaic" to a two-column Collection of Project tiles:
+ * rows alternate between wide-narrow and narrow-wide, and a last odd tile fills its row.
+ */
+@media (min-width: 768px) {
+  .showcase-mosaic > .c-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 3.5rem 1.75rem;
+  }
+  .showcase-mosaic > .c-grid > .c-card { grid-column: span 5; }
+  .showcase-mosaic > .c-grid > .c-card:nth-child(4n + 1),
+  .showcase-mosaic > .c-grid > .c-card:nth-child(4n) { grid-column: span 7; }
+  .showcase-mosaic > .c-grid > .c-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .showcase-mosaic .showcase-tile .showcase-tile__media { aspect-ratio: auto; height: clamp(17rem, 31vw, 25rem); }
+  .showcase-mosaic > .c-grid > .c-card:last-child:nth-child(odd) .showcase-tile .showcase-tile__media { height: auto; aspect-ratio: 16 / 9; }
+}
+
+/* Add the class "showcase-index" to a one-column Collection of Project rows. */
+.showcase-index > .c-grid { gap: 0; }
+.showcase-index > .c-grid > .c-card:last-child { border-bottom: 1px solid var(--c-border); }

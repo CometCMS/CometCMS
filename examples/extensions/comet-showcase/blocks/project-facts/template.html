@@ -1,0 +1,13 @@
+<div class="showcase-facts">
+  <dl class="showcase-facts__list">
+    {{#year}}<div><dt>{{year_label}}</dt><dd>{{year}}</dd></div>{{/year}}
+    {{#client}}<div><dt>{{client_label}}</dt><dd>{{client}}</dd></div>{{/client}}
+    {{#role}}<div><dt>{{role_label}}</dt><dd>{{role}}</dd></div>{{/role}}
+  </dl>
+  {{! For example the technologies used. }}
+  <div class="showcase-facts__extra"><slot></slot></div>
+  <div class="showcase-facts__links">
+    {{#live}}<a class="showcase-facts__link showcase-facts__link--main" href="{{live}}">{{live_label}}</a>{{/live}}
+    {{#code}}<a class="showcase-facts__link" href="{{code}}">{{code_label}}</a>{{/code}}
+  </div>
+</div>

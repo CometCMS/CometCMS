@@ -386,7 +386,7 @@ final class NodeRenderer
     {
         $item = $file !== '' ? $this->ctx->mediaItem($file) : null;
 
-        return $item === null ? ['_' => '', 'alt' => ''] : ['_' => $this->ctx->mediaUrl($item['name']), 'alt' => (string) ($item['alt'] ?? '')];
+        return $item === null ? ['_' => '', 'alt' => ''] : ['_' => $this->ctx->mediaUrl($item['name']), 'alt' => (string) ($item['alt'] ?? ''), 'srcset' => implode(', ', $this->imageCandidates($item)[1])];
     }
 
     /**

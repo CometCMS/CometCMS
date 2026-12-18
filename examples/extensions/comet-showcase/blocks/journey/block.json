@@ -1,0 +1,26 @@
+{
+  "title": "Journey",
+  "description": "Stages of a career or project in order, each with a period, a text and an image.",
+  "icon": "mdi:map-marker-path",
+  "category": "Showcase",
+  "keywords": ["timeline", "career", "history", "about"],
+  "props": {
+    "steps": {
+      "type": "list",
+      "label": "Stages",
+      "max": 6,
+      "fields": {
+        "period": { "type": "string", "label": "Period", "max": 60 },
+        "title": { "type": "string", "label": "Title", "max": 120 },
+        "text": { "type": "text", "label": "Text", "max": 800 },
+        "image": { "type": "media", "label": "Image" }
+      },
+      "default": [
+        { "period": "2016", "title": "First stage", "text": "What you worked on." },
+        { "period": "2020", "title": "Second stage", "text": "What changed." },
+        { "period": "Today", "title": "Third stage", "text": "What you do now." }
+      ]
+    },
+    "accent": { "type": "color", "label": "Period color", "default": "primary" }
+  }
+}

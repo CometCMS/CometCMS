@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../schemas/comet-extension.schema.json",
+  "api_version": 1,
+  "name": "cometcms/showcase",
+  "title": "Comet Showcase",
+  "description": "Portfolio elements: a day and night portrait hero, project tiles, a project index, project facts and a career timeline.",
+  "version": "1.0.0",
+  "author": "CometCMS",
+  "license": "MIT",
+  "cms": ">=2.3",
+  "shared_props": {
+    "image": { "type": "media", "label": "Cover image" },
+    "title": { "type": "string", "label": "Title", "max": 200, "default": "Project title" },
+    "year": { "type": "string", "label": "Year", "max": 40 },
+    "summary": { "type": "string", "label": "Short description", "max": 400 },
+    "link": { "type": "link", "label": "Link" }
+  }
+}

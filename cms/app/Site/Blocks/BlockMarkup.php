@@ -315,8 +315,13 @@ final class BlockMarkup
             }
         }
         if ($name === 'srcset') {
+            if (preg_match('/^\x{E000}(\d+)\x{E001}$/uD', trim($value), $match) === 1
+                && $this->tags[(int) $match[1]]['type'] === 'value' && $this->tags[(int) $match[1]]['field'] === 'srcset') {
+                $this->mark(trim($value), $location, 'attr');
+                return trim($value);
+            }
             if (preg_match(self::TAG_MARKER, $value) === 1) {
-                $this->error($line, 'srcset accepts literal URLs and assets/ paths only.');
+                $this->error($line, 'srcset accepts literal URLs, assets/ paths or exactly one media prop\'s sizes, such as {{photo.srcset}}.');
                 $this->mark($value, $location);
                 return null;
             }
@@ -334,7 +339,7 @@ final class BlockMarkup
             if (preg_match('/^\x{E000}(\d+)\x{E001}$/uD', $trimmed, $match) === 1) {
                 $marked = $this->tags[(int) $match[1]];
                 $type = $marked['spec']['type'] ?? '';
-                if ($marked['type'] === 'value' && in_array($type, self::URL_TYPES, true) && $marked['field'] !== 'alt' && ($type !== 'link' || ($name === 'href' && $tag === 'a'))) {
+                if ($marked['type'] === 'value' && in_array($type, self::URL_TYPES, true) && !in_array($marked['field'], ['alt', 'srcset'], true) && ($type !== 'link' || ($name === 'href' && $tag === 'a'))) {
                     $this->mark($trimmed, $location, 'url');
                     if ($type === 'link') $linkTarget = $marked['key'];
                     return $trimmed;

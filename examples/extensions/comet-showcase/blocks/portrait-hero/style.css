@@ -1,0 +1,97 @@
+/* Registered, so the lens opens and closes smoothly. */
+@property --showcase-lens { syntax: "\3Clength>"; inherits: true; initial-value: 0px; }
+
+.c-block-cometcms__portrait-hero .showcase-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+}
+.c-block-cometcms__portrait-hero .showcase-hero__media {
+  --showcase-x: 50%;
+  --showcase-y: 36%;
+  position: relative;
+  aspect-ratio: 1 / 1;
+  max-height: 62svh;
+  width: 100%;
+  overflow: hidden;
+  touch-action: pan-y;
+  transition: --showcase-lens 0.45s var(--showcase-ease);
+}
+.c-block-cometcms__portrait-hero .showcase-hero__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 24%;
+}
+.c-block-cometcms__portrait-hero .showcase-hero__media--slight .showcase-hero__image { scale: 1.2; }
+.c-block-cometcms__portrait-hero .showcase-hero__media--close .showcase-hero__image { scale: 1.45; }
+
+.c-block-cometcms__portrait-hero .showcase-hero__night {
+  position: absolute;
+  inset: 0;
+  clip-path: circle(var(--showcase-lens) at var(--showcase-x) var(--showcase-y));
+}
+/* view.js sets data-night for themes that are dark without a visitor's choice; a saved choice needs no script. */
+:root[data-theme="dark"] .c-block-cometcms__portrait-hero .showcase-hero__night,
+.c-block-cometcms__portrait-hero [data-night] .showcase-hero__night {
+  clip-path: circle(150% at var(--showcase-x) var(--showcase-y));
+  -webkit-mask-image: radial-gradient(circle at var(--showcase-x) var(--showcase-y), transparent var(--showcase-lens), #000 calc(var(--showcase-lens) + 0.5px));
+  mask-image: radial-gradient(circle at var(--showcase-x) var(--showcase-y), transparent var(--showcase-lens), #000 calc(var(--showcase-lens) + 0.5px));
+}
+/* Only a theme change sweeps across; following the pointer must not lag. */
+.c-block-cometcms__portrait-hero [data-switching] .showcase-hero__night { transition: clip-path 1s var(--showcase-ease); }
+
+.c-block-cometcms__portrait-hero .showcase-hero__text {
+  position: relative;
+  padding: 1.75rem max(var(--gutter), calc((100% - var(--container)) / 2)) 3rem;
+}
+.c-block-cometcms__portrait-hero .showcase-hero__name {
+  margin: 0;
+  font-size: clamp(3.75rem, 23vw, 9rem);
+  font-weight: 800;
+  line-height: 0.84;
+  letter-spacing: -0.035em;
+  text-indent: -0.03em;
+}
+.c-block-cometcms__portrait-hero .showcase-hero__lead {
+  max-width: 27em;
+  margin: 2.5rem 0 0;
+  font-size: clamp(1.15rem, 1.7vw, 1.4rem);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.c-block-cometcms__portrait-hero .showcase-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+.c-block-cometcms__portrait-hero .showcase-hero__actions > * { margin: 0; }
+.c-block-cometcms__portrait-hero .showcase-hero__actions:empty { display: none; }
+
+@media (min-width: 768px) {
+  .c-block-cometcms__portrait-hero .showcase-hero {
+    justify-content: flex-end;
+    min-height: min(100svh, 54rem);
+  }
+  .c-block-cometcms__portrait-hero .showcase-hero__media {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 48%;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+  .c-block-cometcms__portrait-hero .showcase-hero__text {
+    padding-top: 8rem;
+    padding-bottom: 4.5rem;
+    pointer-events: none;
+  }
+  .c-block-cometcms__portrait-hero .showcase-hero__text :is(a, button) { pointer-events: auto; }
+  .c-block-cometcms__portrait-hero .showcase-hero__name { font-size: clamp(6rem, 13.6vw, 11.75rem); }
+  .c-block-cometcms__portrait-hero .showcase-hero__lead { max-width: min(27em, 42vw); }
+  /* Buttons wrap before they reach the portrait. */
+  .c-block-cometcms__portrait-hero .showcase-hero__actions { max-width: calc(50vw - var(--gutter)); }
+}

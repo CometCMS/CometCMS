@@ -22,7 +22,7 @@ final class BlockTemplate
 {
     public const MAX_DEPTH = 16;
     /** Sub-values a dotted tag may read, by prop type. */
-    private const FIELDS = ['media' => ['url', 'alt']];
+    private const FIELDS = ['media' => ['url', 'alt', 'srcset']];
 
     /**
      * A color, space, radius or shadow value as templates and scripts receive it: "_" is
@@ -167,7 +167,7 @@ final class BlockTemplate
             return $icon === null ? '' : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="32" height="32" fill="currentColor" focusable="false" aria-hidden="true">' . $icon['body'] . '</svg>';
         }
         if (is_array($value) && !array_is_list($value)) {
-            $value = $value[match ($field) { 'alt' => 'alt', 'css' => 'css', default => '_' }] ?? '';
+            $value = $value[match ($field) { 'alt' => 'alt', 'css' => 'css', 'srcset' => 'srcset', default => '_' }] ?? '';
         }
         $text = Security::e(is_scalar($value) ? (string) $value : '');
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CometCMS\Site;
 
 use CometCMS\Core\Security;
+use CometCMS\Localization\LocalizedValue;
 use CometCMS\Localization\Messages;
 use CometCMS\Site\Blocks\BlockScripts;
 
@@ -533,7 +534,8 @@ final class PageRenderer
         }
         return [
             'entry' => $entry,
-            'type' => $type,
+            // Option labels and other translated schema texts are read in the page's language.
+            'type' => LocalizedValue::tree($type, $this->ctx->htmlLang(), $this->ctx->defaultLocale()),
             'path' => $this->ctx->browsePreview ? $path : (strtok($path, '?') ?: $path),
             'page' => $page,
             'alternates' => $alternates,

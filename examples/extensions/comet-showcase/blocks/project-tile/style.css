@@ -1,0 +1,43 @@
+.c-block-cometcms__project-tile .showcase-tile { position: relative; }
+.c-block-cometcms__project-tile .showcase-tile__media {
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-box);
+  background: var(--c-surface);
+}
+.c-block-cometcms__project-tile .showcase-tile__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 0.7s var(--showcase-ease);
+}
+.c-block-cometcms__project-tile .showcase-tile__plate {
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+  padding: 1.5rem;
+  color: var(--c-muted);
+  font-family: var(--font-heading);
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  font-weight: var(--heading-weight);
+  line-height: 1;
+}
+.c-block-cometcms__project-tile .showcase-tile__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.1rem;
+}
+.c-block-cometcms__project-tile .showcase-tile__title { margin: 0; font-size: 1.45rem; }
+.c-block-cometcms__project-tile .showcase-tile__title a { color: inherit; text-decoration: none; }
+/* The whole tile is the link's target. */
+.c-block-cometcms__project-tile .showcase-tile__title a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-box); }
+.c-block-cometcms__project-tile .showcase-tile__title a:focus-visible { outline: none; }
+.c-block-cometcms__project-tile .showcase-tile__title a:focus-visible::after { outline: 2px solid var(--c-primary); outline-offset: 4px; }
+.c-block-cometcms__project-tile .showcase-tile__year { color: var(--c-muted); font-variant-numeric: tabular-nums; }
+.c-block-cometcms__project-tile .showcase-tile__summary { max-width: 38em; margin: 0.35rem 0 0; color: var(--c-muted); text-wrap: pretty; }
+@media (hover: hover) {
+  .c-block-cometcms__project-tile .showcase-tile:hover img { scale: 1.035; }
+  .c-block-cometcms__project-tile .showcase-tile:hover .showcase-tile__title { color: var(--c-primary); }
+}

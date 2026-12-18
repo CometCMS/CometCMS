@@ -364,3 +364,17 @@ test('bound page URLs keep a single base path and locale prefix in links', funct
     $relative = (new NodeRenderer(SiteContext::make(new SiteRepository(), '/cms', 'https://example.test')))->render([LayoutSchema::node('button', ['label' => 'About', 'link' => $custom])], $state);
     assert_true(str_contains($relative, 'href="/cms/about"'), 'Site-relative field values still get the base path: ' . $relative);
 });
+
+test('option labels on an entry page follow the language of the page', function (): void {
+    $site = comet_site_test_setup();
+    $types = new ContentTypeRepository();
+    $blog = $types->find('blog');
+    $blog['fields']['category']['options']['tips'] = ['type' => 'localized', 'values' => ['en' => 'Translated tips'], 'sources' => []];
+    $types->save($blog);
+    $site->saveLayout('blog', 'detail', [LayoutSchema::node('section', [], [], [LayoutSchema::node('row', [], [], [LayoutSchema::node('column', [], [], [
+        LayoutSchema::node('heading', ['text' => SmartValue::reference('category')]),
+    ])])])], comet_site_test_user());
+    $html = comet_site_test_get('/blog/hello')['body'];
+    assert_true(str_contains($html, '>Translated tips</h'), $html);
+    assert_false(str_contains($html, '>Array<'));
+});

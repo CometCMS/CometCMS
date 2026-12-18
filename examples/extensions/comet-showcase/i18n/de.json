@@ -1,0 +1,167 @@
+{
+  "$schema": "../../../../schemas/i18n.schema.json",
+  "title": "Comet Showcase",
+  "description": "Elemente für Portfolios: ein Porträt-Hero für Tag und Nacht, Projektkacheln, ein Projektverzeichnis, Projektdaten und ein Werdegang.",
+  "shared_props": {
+    "image": {
+      "label": "Titelbild"
+    },
+    "title": {
+      "label": "Titel"
+    },
+    "year": {
+      "label": "Jahr"
+    },
+    "summary": {
+      "label": "Kurzbeschreibung"
+    },
+    "link": {
+      "label": "Link"
+    }
+  },
+  "blocks": {
+    "portrait-hero": {
+      "title": "Porträt-Hero",
+      "description": "Dein Name in großer Schrift neben einem Porträt. Mit einem zweiten Bild wechselt das Porträt mit dem hellen und dunklen Theme, und der Mauszeiger zeigt das jeweils andere.",
+      "keywords": [
+        "Hero",
+        "Porträt",
+        "Über mich",
+        "Dunkelmodus"
+      ],
+      "props": {
+        "name": {
+          "label": "Name",
+          "help": "Zeilenumbrüche bleiben erhalten."
+        },
+        "lead": {
+          "label": "Einleitung"
+        },
+        "day": {
+          "label": "Porträt (helles Theme)"
+        },
+        "night": {
+          "label": "Porträt (dunkles Theme)",
+          "help": "Optional. Beide Bilder sollten dasselbe Seitenverhältnis haben."
+        },
+        "alt": {
+          "label": "Bildbeschreibung"
+        },
+        "zoom": {
+          "label": "Bildausschnitt",
+          "group": "Darstellung",
+          "options": {
+            "none": "Original",
+            "slight": "Etwas näher",
+            "close": "Nah"
+          }
+        },
+        "lens": {
+          "label": "Das andere Porträt unter dem Mauszeiger zeigen",
+          "group": "Darstellung"
+        }
+      }
+    },
+    "project-tile": {
+      "title": "Projektkachel",
+      "description": "Ein großes Titelbild mit Titel, Jahr und Kurzbeschreibung. In eine Sammlung einfügen und mit deinen Projektfeldern verbinden.",
+      "keywords": [
+        "Portfolio",
+        "Arbeiten",
+        "Karte"
+      ]
+    },
+    "project-row": {
+      "title": "Projektzeile",
+      "description": "Eine Zeile im Projektverzeichnis: Jahr, Titel, Beschreibung und kleines Titelbild. Funktioniert mit und ohne Bild.",
+      "keywords": [
+        "Portfolio",
+        "Verzeichnis",
+        "Liste",
+        "Archiv"
+      ]
+    },
+    "project-facts": {
+      "title": "Projektdaten",
+      "description": "Jahr, Kunde, Art der Arbeit und Links eines Projekts. Leere Angaben und Links entfallen.",
+      "keywords": [
+        "Portfolio",
+        "Details",
+        "Kunde"
+      ],
+      "props": {
+        "year": {
+          "group": "Angaben"
+        },
+        "year_label": {
+          "label": "Beschriftung Jahr",
+          "group": "Angaben"
+        },
+        "client": {
+          "label": "Kunde",
+          "group": "Angaben"
+        },
+        "client_label": {
+          "label": "Beschriftung Kunde",
+          "group": "Angaben"
+        },
+        "role": {
+          "label": "Art der Arbeit",
+          "group": "Angaben"
+        },
+        "role_label": {
+          "label": "Beschriftung Art der Arbeit",
+          "group": "Angaben"
+        },
+        "live": {
+          "label": "Link zur Website",
+          "group": "Links"
+        },
+        "live_label": {
+          "label": "Beschriftung Website-Link",
+          "group": "Links"
+        },
+        "code": {
+          "label": "Link zum Quellcode",
+          "group": "Links"
+        },
+        "code_label": {
+          "label": "Beschriftung Quellcode-Link",
+          "group": "Links"
+        }
+      }
+    },
+    "journey": {
+      "title": "Werdegang",
+      "description": "Stationen eines Werdegangs oder Projekts in Reihenfolge, jeweils mit Zeitraum, Text und Bild.",
+      "keywords": [
+        "Zeitleiste",
+        "Karriere",
+        "Geschichte",
+        "Über mich"
+      ],
+      "props": {
+        "steps": {
+          "label": "Stationen",
+          "fields": {
+            "period": {
+              "label": "Zeitraum"
+            },
+            "title": {
+              "label": "Titel"
+            },
+            "text": {
+              "label": "Text"
+            },
+            "image": {
+              "label": "Bild"
+            }
+          }
+        },
+        "accent": {
+          "label": "Farbe des Zeitraums"
+        }
+      }
+    }
+  }
+}

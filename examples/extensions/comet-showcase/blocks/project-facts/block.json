@@ -1,0 +1,19 @@
+{
+  "title": "Project facts",
+  "description": "Year, client, role and links of a project. Empty facts and links are left out.",
+  "icon": "mdi:format-list-bulleted-type",
+  "category": "Showcase",
+  "keywords": ["portfolio", "meta", "details", "client"],
+  "props": {
+    "year": { "use": "year", "group": "Facts" },
+    "year_label": { "type": "string", "label": "Year label", "max": 60, "default": "Year", "group": "Facts" },
+    "client": { "type": "string", "label": "Client", "max": 200, "group": "Facts" },
+    "client_label": { "type": "string", "label": "Client label", "max": 60, "default": "Client", "group": "Facts" },
+    "role": { "type": "string", "label": "Type of work", "max": 200, "group": "Facts" },
+    "role_label": { "type": "string", "label": "Type of work label", "max": 60, "default": "Type of work", "group": "Facts" },
+    "live": { "type": "link", "label": "Website link", "group": "Links" },
+    "live_label": { "type": "string", "label": "Website link label", "max": 80, "default": "Visit website", "group": "Links" },
+    "code": { "type": "link", "label": "Source code link", "group": "Links" },
+    "code_label": { "type": "string", "label": "Source code link label", "max": 80, "default": "View source code", "group": "Links" }
+  }
+}

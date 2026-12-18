@@ -1,0 +1,16 @@
+{
+  "title": "Portrait hero",
+  "description": "Your name in large type next to a portrait. With a second image, the portrait changes with the light and dark theme, and the pointer reveals the other one.",
+  "icon": "mdi:account-box-outline",
+  "category": "Showcase",
+  "keywords": ["hero", "portrait", "about", "dark mode"],
+  "props": {
+    "name": { "type": "text", "label": "Name", "max": 120, "default": "First\nLast", "help": "Line breaks are kept." },
+    "lead": { "type": "string", "label": "Introduction", "max": 400, "default": "Say in one sentence what you do." },
+    "day": { "type": "media", "label": "Portrait (light theme)" },
+    "night": { "type": "media", "label": "Portrait (dark theme)", "help": "Optional. Both images should have the same proportions." },
+    "alt": { "type": "string", "label": "Image description", "max": 200 },
+    "zoom": { "type": "enum", "label": "Image crop", "options": ["none", "slight", "close"], "default": "none", "option_labels": { "none": "Original", "slight": "Slightly closer", "close": "Close" }, "group": "Appearance" },
+    "lens": { "type": "bool", "label": "Reveal the other portrait under the pointer", "default": true, "group": "Appearance" }
+  }
+}

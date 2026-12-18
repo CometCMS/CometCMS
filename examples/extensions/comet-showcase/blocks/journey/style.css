@@ -1,0 +1,29 @@
+.c-block-cometcms__journey .showcase-journey {
+  display: grid;
+  gap: 3rem 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.c-block-cometcms__journey .showcase-journey__period {
+  margin: 0 0 1.1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 3px solid var(--showcase-journey-accent, currentColor);
+  color: var(--showcase-journey-accent, currentColor);
+  font-family: var(--font-heading);
+  font-size: clamp(1.8rem, 3.2vw, 2.6rem);
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-letter-spacing);
+  line-height: 1;
+}
+.c-block-cometcms__journey .showcase-journey__image {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-box);
+  object-fit: cover;
+}
+.c-block-cometcms__journey .showcase-journey__title { margin: 1.1rem 0 0.4rem; font-size: 1.45rem; }
+.c-block-cometcms__journey .showcase-journey__text { margin: 0; color: var(--c-muted); text-wrap: pretty; }
+@media (min-width: 768px) {
+  .c-block-cometcms__journey .showcase-journey { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+}

@@ -1,0 +1,10 @@
+<div class="showcase-row">
+  <span class="showcase-row__year">{{year}}</span>
+  <div class="showcase-row__body">
+    <h3 class="showcase-row__title">{{#link}}<a href="{{link}}">{{title}}</a>{{/link}}{{^link}}{{title}}{{/link}}</h3>
+    {{#summary}}<p class="showcase-row__summary">{{summary}}</p>{{/summary}}
+  </div>
+  {{! For example the project's categories. }}
+  <div class="showcase-row__extra"><slot></slot></div>
+  <div class="showcase-row__media">{{#image}}<img src="{{image}}" srcset="{{image.srcset}}" sizes="12rem" alt="" loading="lazy" decoding="async">{{/image}}</div>
+</div>
