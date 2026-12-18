@@ -120,7 +120,7 @@
           :class="categoryButtonClass(category.path)"
           :style="
             category.depth > 0
-              ? { paddingLeft: `${category.depth * 0.9 + 0.5}rem` }
+              ? { paddingLeft: `${category.depth + 0.5}rem` }
               : {}
           "
           @click="selectCategory(category.path)"
@@ -150,6 +150,27 @@
           }}</span>
           <span class="text-xs font-medium text-slate-500">{{ category.count }}</span>
         </button>
+
+        <!-- Tree lines, one per level, centered below the parent's chevron. -->
+        <div
+          v-if="category.depth > 0 && editingCategory !== category.path"
+          class="pointer-events-none absolute inset-x-0 -top-0.5 bottom-0"
+          aria-hidden="true"
+        >
+          <template v-for="(continues, level) in category.guides" :key="level">
+            <span
+              v-if="continues"
+              class="absolute inset-y-0 border-l border-slate-300"
+              :style="{ left: `${level + 0.875}rem` }"
+            />
+            <span
+              v-if="level === category.depth - 1"
+              class="absolute top-0 h-[calc(50%+1px)] border-b border-l border-slate-300"
+              :class="[category.hasChildren ? 'w-2' : 'w-6', { 'rounded-bl': !continues }]"
+              :style="{ left: `${level + 0.875}rem` }"
+            />
+          </template>
+        </div>
 
         <!-- Dots menu trigger -->
         <button
@@ -271,6 +292,7 @@ import {
 import { Icon } from "@iconify/vue";
 import ConfirmModal from "./ConfirmModal.vue";
 import { api } from "../api/index.js";
+import { treeGuides } from "../composables/mediaUtils.js";
 import { useI18n } from "../i18n/index.js";
 import { useToastStore } from "../stores/toast.js";
 
@@ -394,7 +416,7 @@ const visibleCategoryTree = computed(() => {
     }
   }
 
-  return categoryTree.value.filter((category) => {
+  const visible = categoryTree.value.filter((category) => {
     if (searchMatches && !searchMatches.has(category.path)) return false;
 
     const parts = categoryParts(category.path);
@@ -406,6 +428,8 @@ const visibleCategoryTree = computed(() => {
     }
     return true;
   });
+  const guides = treeGuides(visible.map((category) => category.depth));
+  return visible.map((category, index) => ({ ...category, guides: guides[index] }));
 });
 
 function toggleCollapse(categoryPath) {

@@ -30,7 +30,6 @@ export const useSiteStore = defineStore('site', () => {
    */
   const pageBuilderActive = ref(false)
   const homepagePreview = ref(null)
-  const websiteUrl = ref(null)
   let workspace = ''
   let statusWorkspace = ''
   let inFlight = null
@@ -49,21 +48,16 @@ export const useSiteStore = defineStore('site', () => {
 
   function syncPageBuilderActive() {
     const settings = data.value?.settings
-    websiteUrl.value = settings?.enabled ? data.value.site_url + '/' : null
     pageBuilderActive.value = !!settings?.enabled || Object.values(settings?.routes ?? {}).some((route) => route?.enabled)
   }
 
   /** Refresh `pageBuilderActive` from the lightweight status, without loading the full site. */
   async function loadStatus() {
     const active = getActiveWorkspace()
-    if (active !== statusWorkspace) {
-      homepagePreview.value = null
-      websiteUrl.value = null
-    }
+    if (active !== statusWorkspace) homepagePreview.value = null
     statusWorkspace = active
     const res = await api.site.status()
     if (active !== getActiveWorkspace()) return
-    websiteUrl.value = res.data?.enabled ? res.data.site_url + '/' : null
     homepagePreview.value = res.data?.homepage_preview ?? null
     pageBuilderActive.value = !!res.data?.enabled || Object.values(res.data?.types ?? {}).some((type) => type.pages_enabled)
   }
@@ -294,11 +288,10 @@ export const useSiteStore = defineStore('site', () => {
     data.value = null
     pageBuilderActive.value = false
     homepagePreview.value = null
-    websiteUrl.value = null
     draft.value = null
     workspace = ''
     statusWorkspace = ''
   }
 
-  return { data, draft, loading, error, saving, fieldErrors, dirtyParts, isDirty, live, pageBuilderActive, homepagePreview, websiteUrl, load, loadStatus, applyFonts, refreshFonts, refreshExtensions, save, saveRoute, resetDraft, markCustomized, createTemplate, createThemePreset, updateThemePreset, deleteThemePreset, applyRestoredTheme, discardTheme, invalidate }
+  return { data, draft, loading, error, saving, fieldErrors, dirtyParts, isDirty, live, pageBuilderActive, homepagePreview, load, loadStatus, applyFonts, refreshFonts, refreshExtensions, save, saveRoute, resetDraft, markCustomized, createTemplate, createThemePreset, updateThemePreset, deleteThemePreset, applyRestoredTheme, discardTheme, invalidate }
 })

@@ -210,3 +210,20 @@ export function mediaUrl(workspace, value) {
 export function mediaThumbUrl(workspace, value) {
   return `${mediaUrl(workspace, value)}?size=thumbnail`;
 }
+
+/**
+ * Connector lines for a flat, ordered tree given the depth of each row.
+ * Every row gets one flag per level above it: whether the line at that level
+ * continues below the row because a sibling follows.
+ */
+export function treeGuides(depths) {
+  const guides = [];
+  let open = [];
+  for (let row = depths.length - 1; row >= 0; row--) {
+    const depth = depths[row];
+    guides[row] = Array.from({ length: depth }, (_, level) => !!open[level + 1]);
+    open = open.slice(0, depth);
+    open[depth] = true;
+  }
+  return guides;
+}

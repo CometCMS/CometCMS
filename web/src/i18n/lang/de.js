@@ -345,6 +345,7 @@ const messages = {
   'media.usageUnknown': 'Die Dateiverwendung konnte nicht geprüft werden.',
   'media.usageWarning': 'Mindestens eine ausgewählte Datei wird verwendet. Nach dem Löschen können Bilder oder Links auf veröffentlichten Seiten fehlen.',
   'app.nav.dashboard': 'Dashboard',
+  'app.nav.previewWebsite': 'Zur Website-Vorschau wechseln',
   'app.nav.contentTypes': 'Inhaltstypen',
   'app.nav.media': 'Mediathek',
   'app.nav.content': 'Inhalte',

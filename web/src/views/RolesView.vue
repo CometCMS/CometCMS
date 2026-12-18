@@ -282,7 +282,7 @@
   </div>
 </template>
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import {
   useRoute,
   useRouter,
@@ -444,16 +444,22 @@ function options(role) {
   ].filter(Boolean);
 }
 let initial = "";
+function isDirty() {
+  return !!initial && JSON.stringify(draft.value) !== initial;
+}
 function leave() {
-  return (
-    !busy.value &&
-    (!initial ||
-      JSON.stringify(draft.value) === initial ||
-      window.confirm(label("discard")))
-  );
+  return !busy.value && (!isDirty() || window.confirm(label("discard")));
+}
+// Links that leave the admin, such as the website preview, bypass the router.
+function onBeforeUnload(event) {
+  if (!busy.value && !isDirty()) return;
+  event.preventDefault();
+  event.returnValue = "";
 }
 onBeforeRouteLeave(leave);
 onBeforeRouteUpdate(leave);
+onMounted(() => window.addEventListener("beforeunload", onBeforeUnload));
+onBeforeUnmount(() => window.removeEventListener("beforeunload", onBeforeUnload));
 onMounted(async () => {
   try {
     roles.value = (await api.roles.list()).data;

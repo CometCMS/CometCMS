@@ -21,9 +21,9 @@
         ]"
       >
         <div class="sidebar-header flex h-16 shrink-0 items-center justify-between gap-2 px-3">
-          <router-link to="/dashboard" :title="t('app.nav.dashboard')" class="sidebar-brand flex min-w-0 items-center" @click="sidebarOpen = false">
+          <component :is="brandLink.href ? 'a' : 'router-link'" v-bind="brandLink" class="sidebar-brand flex min-w-0 items-center" @click="sidebarOpen = false">
             <img :src="logoSrc" alt="CometCMS" class="brand-logo h-10 w-auto max-w-full object-contain" />
-          </router-link>
+          </component>
           <button
             type="button"
             :aria-label="sidebarToggleLabel"
@@ -243,12 +243,6 @@
           </div>
         </nav>
 
-        <div v-if="site.websiteUrl" class="shrink-0 border-t border-sidebar-border px-3 py-1">
-          <a :href="site.websiteUrl" target="_blank" rel="noopener" class="nav-link" :aria-label="t('site.openWebsite')" :title="t('site.openWebsite')">
-            <Icon icon="mdi:open-in-new" class="h-5 w-5 shrink-0" />
-            <span class="sidebar-text">{{ t('site.openWebsite') }}</span>
-          </a>
-        </div>
         <!-- User footer -->
         <div
           ref="accountMenuRef"
@@ -368,7 +362,7 @@
         >
           <Icon icon="mdi:menu" class="w-6 h-6" />
         </button>
-        <router-link to="/dashboard"><img :src="logoSrc" alt="CometCMS" class="brand-logo h-7 w-auto" /></router-link>
+        <component :is="brandLink.href ? 'a' : 'router-link'" v-bind="brandLink"><img :src="logoSrc" alt="CometCMS" class="brand-logo h-7 w-auto" /></component>
         <button
           type="button"
           class="sidebar-action ml-auto p-1 transition-colors"
@@ -548,6 +542,18 @@ function handleWorkspaceSync() {
 // PHP serves the document from a different port.
 const assetBase = adminAsset("");
 const logoSrc = computed(() => logoForTheme(auth.user?.theme, resolvedMode.value, assetBase));
+
+// The logo switches to the website preview, whose admin bar logo leads back to
+// this screen. Workspaces without a website keep the dashboard link.
+const brandLink = computed(() => {
+  // The preview URL reads the current screen and workspace, which are not reactive.
+  void [route.fullPath, selectedWorkspace.value];
+  if (!site.pageBuilderActive && !site.homepagePreview) {
+    return { to: "/dashboard", title: t("app.nav.dashboard") };
+  }
+  const label = t("app.nav.previewWebsite");
+  return { href: api.site.homePreviewUrl(), title: label, "aria-label": `CometCMS · ${label}` };
+});
 
 // Types are refetched after creating, deleting or switching workspaces.
 watch(

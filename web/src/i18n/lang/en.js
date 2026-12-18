@@ -345,6 +345,7 @@ const messages = {
     'media.usageUnknown': 'File usage could not be checked.',
     'media.usageWarning': 'At least one selected file is in use. Deleting it could break images or links on live pages.',
     'app.nav.dashboard': 'Dashboard',
+    'app.nav.previewWebsite': 'Switch to website preview',
     'app.nav.contentTypes': 'Content types',
     'app.nav.media': 'Media library',
     'app.nav.content': 'Content',

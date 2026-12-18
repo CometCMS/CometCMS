@@ -29,7 +29,7 @@
         {{ t("media.categories") }}
         <Icon :icon="categoriesOpen ? 'mdi:chevron-up' : 'mdi:chevron-down'" class="h-4 w-4" />
       </button>
-      <div id="media-categories" class="min-w-0" :class="{ 'hidden md:block': !categoriesOpen }">
+      <div id="media-categories" class="min-w-0 [&>section]:h-full" :class="{ 'hidden md:block': !categoriesOpen }">
         <MediaCategorySidebar
           @update:model-value="categoriesOpen = false"
           v-model="selectedCategory"

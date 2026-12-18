@@ -10,6 +10,7 @@ import {
   getFileIcon,
   isImageFile,
   mediaThumbUrl,
+  treeGuides,
   mediaUrl,
   normalizeChoiceValue,
   normalizeChoiceValues,
@@ -63,3 +64,12 @@ describe("mediaUtils", () => {
     );
   });
 });
+
+describe('treeGuides', () => {
+  it('continues a line only while a sibling follows at that level', () => {
+    // Apps > (iOS > Beta), Web; Design
+    expect(treeGuides([0, 1, 2, 1, 0])).toEqual([[], [true], [true, false], [false], []])
+    expect(treeGuides([0, 1, 0, 1])).toEqual([[], [false], [], [false]])
+    expect(treeGuides([])).toEqual([])
+  })
+})
